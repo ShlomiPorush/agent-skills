@@ -39,7 +39,7 @@ The closed route table and the exposure test apply to both shapes. In the second
 - **Grant and connection record.** One per approval: two agents, even of the same program, never share one. The record keeps the approving person, the name shown (the agent's own word, cleaned), the areas granted, how it connected (browser or code), the redirect host, the issuer, the approval time, the last use (written at most once a minute), and when and why it ended.
 - **Tokens and codes.** Access tokens, refresh tokens, authorization codes and device codes, each stored only as a hash with its kind, its grant, its expiry and, for refresh tokens, when it was used. A used refresh token stays marked, so a second use is seen as reuse.
 - **Device requests.** The device code (hashed), the short user code, the label, what was asked, the state (pending, approved, denied, expired), and the approver's choice.
-- **Pending consent.** A request waiting on the consent page, bound to the person and the browser session that opened it, for 10 minutes. In memory only when the product runs as one process. Otherwise in the database.
+- **Pending consent.** A request waiting on the consent page, bound to the person and the browser session that opened it, for 10 minutes. In memory only when the product runs as one process and does not roll out releases side by side (below). Otherwise in the database.
 - **Settings.** The enable switch and the maximum period, as admin settings. The fingerprint of the issuer and the identity provider (below).
 - **Audit events.** See `consent-and-management.md`.
 
@@ -58,6 +58,29 @@ Every end is final. A new approval makes a new connection. An end and all its si
 | Code reused | An authorization code or device code was used twice. |
 | Person changed | The person's account was deactivated or deleted, or the identity the grant was approved with changed (for example the identity provider's subject). |
 | Issuer changed | The product's public address, the identity provider, or the sign-in client changed. Store a fingerprint of these. When it changes, end every connection, and store the new fingerprint, so changing a value back brings nothing back. |
+
+## Releases side by side
+
+Some products deploy with a zero-downtime rollout, such as `docker rollout`: the new release's container starts beside the old one, both serve for seconds to minutes, and the old one is removed once the new one is healthy. In a product with several services, a rollout that stopped half way leaves mixed releases running.
+
+**Detect it at step 0.** It applies when the target has a tracked rollout ledger (often `docker/rollout.txt`) with one `expand <name>` or `breaking <name>` line per migration and per change a running release cannot run beside, release images labelled `<key>.compose-sha256` and `<key>.rollout-from`, and a test that fails on a migration without its line. Its `AGENTS.md` usually states the ledger's path and rules, which changes count as expand, and the changelog rule. Follow the target's own rules. When the target has none of this, this section does not apply, and this skill does not add a ledger.
+
+A release rolls out only when its `docker-compose.yml` is unchanged and its `rollout-from` is not newer than the running release. Any other release is updated by hand, with downtime.
+
+**Migrations.** Plan agent-access's tables as new tables, an expand change. Add each migration's ledger line in the same change. A migration that changes an existing table (the users table, the settings table, an audit event type the database constrains) is `breaking`, unless the target's rules count that change as expand. Prefer a new table keyed to the existing one. Later changes to agent-access's own data can be `breaking` too, because the old release reads it during the rollout:
+
+- converting stored tokens to hashes in place (`server-oauth.md`, S16): the old release no longer finds them;
+- a change to what the issuer fingerprint covers (S18): each release would read the other's fingerprint as an issuer change and end every connection, again and again, for the whole rollout;
+- a value an older release reads wrongly, such as a new audit event kind or a new state of a device request.
+
+**Other by-hand releases.**
+
+- A new required environment variable, such as a secret from the installation's secret store (`server-oauth.md`, the secrets table), gets a `breaking` line: the old release runs without it, and the new one refuses to start without it.
+- Any change to `docker-compose.yml`, such as a new data directory for the library's keys, is a by-hand release. The image label shows it, so it needs no ledger line.
+
+The first release with agent access is often a by-hand release for these reasons. Say so in the plan or the gap table. Name each by-hand release and its reason there, and in the release's changelog entry: that `docker-compose.yml` changed and must be copied to the host, or which variable must be set before the update.
+
+**One instance at a time.** Two releases run at once, so count a product that rolls out as several processes: pending consent goes into the database, and so do the rate limits. Every job and start-up step that agent-access adds runs in one instance at a time: the clean-up of S20, the sweep that ends connections past their lifetime or unused, the end of expired temporary access, and the start-up check of S18. Use the documented locking of what runs it, such as the target's job library, otherwise a leader lock in the database. Requests check expiry themselves (S20), so an instance that waits for the lock changes nothing a person sees.
 
 ## Where the products differ, and what this skill takes
 
