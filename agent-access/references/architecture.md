@@ -65,20 +65,21 @@ Some products deploy with a zero-downtime rollout, such as `docker rollout`: the
 
 **Detect it at step 0.** It applies when the target has a tracked rollout ledger (often `docker/rollout.txt`) with one `expand <name>` or `breaking <name>` line per migration and per change a running release cannot run beside, release images labelled `<key>.compose-sha256` and `<key>.rollout-from`, and a test that fails on a migration without its line. Its `AGENTS.md` usually states the ledger's path and rules, which changes count as expand, and the changelog rule. Follow the target's own rules. When the target has none of this, this section does not apply, and this skill does not add a ledger.
 
-A release rolls out only when its `docker-compose.yml` is unchanged and its `rollout-from` is not newer than the running release. Any other release is updated by hand, with downtime.
+The target's deployment decides from the labels whether a release rolls out. A `breaking` line or a `docker-compose.yml` change makes it a by-hand release, with downtime.
 
 **Migrations.** Plan agent-access's tables as new tables, an expand change. Add each migration's ledger line in the same change. A migration that changes an existing table (the users table, the settings table, an audit event type the database constrains) is `breaking`, unless the target's rules count that change as expand. Prefer a new table keyed to the existing one. Later changes to agent-access's own data can be `breaking` too, because the old release reads it during the rollout:
 
 - converting stored tokens to hashes in place (`server-oauth.md`, S16): the old release no longer finds them;
 - a change to what the issuer fingerprint covers (S18): each release would read the other's fingerprint as an issuer change and end every connection, again and again, for the whole rollout;
-- a value an older release reads wrongly, such as a new audit event kind or a new state of a device request.
+- a value an older release reads wrongly, such as a new audit event kind or a new state of a device request;
+- a change the old release does not take part in, such as moving pending consent or rate limits from memory into the database, or adding the lock (below) to a job the running release already runs without it.
 
 **Other by-hand releases.**
 
 - A new required environment variable, such as a secret from the installation's secret store (`server-oauth.md`, the secrets table), gets a `breaking` line: the old release runs without it, and the new one refuses to start without it.
 - Any change to `docker-compose.yml`, such as a new data directory for the library's keys, is a by-hand release. The image label shows it, so it needs no ledger line.
 
-The first release with agent access is often a by-hand release for these reasons. Say so in the plan or the gap table. Name each by-hand release and its reason there, and in the release's changelog entry: that `docker-compose.yml` changed and must be copied to the host, or which variable must be set before the update.
+The first release with agent access is often a by-hand release for these reasons. Name each by-hand release and its reason in the plan or the gap table, and in the release's changelog entry: that `docker-compose.yml` changed and must be copied to the host, or which variable must be set before the update.
 
 **One instance at a time.** Two releases run at once, so count a product that rolls out as several processes: pending consent goes into the database, and so do the rate limits. Every job and start-up step that agent-access adds runs in one instance at a time: the clean-up of S20, the sweep that ends connections past their lifetime or unused, the end of expired temporary access, and the start-up check of S18. Use the documented locking of what runs it, such as the target's job library, otherwise a leader lock in the database. Requests check expiry themselves (S20), so an instance that waits for the lock changes nothing a person sees.
 

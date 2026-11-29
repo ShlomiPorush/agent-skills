@@ -53,7 +53,7 @@ The agent never receives the target's own credential.
 
 ## Ending
 
-- **Expired:** a background job ends approved access whose time is up, and pending requests nobody decided. It runs in one instance at a time (`architecture.md`, "Releases side by side").
+- **Expired:** a background job ends approved access whose time is up, and pending requests nobody decided. Where releases roll out side by side, it runs in one instance at a time (`architecture.md`).
 - **Released:** the agent releases it with an optional summary (n8n-ops: up to 1000 characters, clipped, never refused, so a long summary cannot keep a key alive). The same update that ends the access keeps the summary.
 - **Revoked:** a person revokes it.
 - **Connection ended:** every way a connection ends revokes all its access, in the same transaction. That includes the library's own paths that delete a grant directly (revocation, refresh or code reuse), so the proxy and the key check also confirm that the grant still exists.
