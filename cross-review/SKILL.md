@@ -41,16 +41,16 @@ Call `orchestrator_capabilities` first. It reports `inheritedProviderInstanceId`
 Pick the partner instance, model, and reasoning level in this order:
 
 1. What the user names in the current request.
-2. The partner rule for the main agent's provider in the user's own instructions, such as a global `CLAUDE.md` or `AGENTS.md`: one default instance, or several candidates with a rule to choose among them and optionally a fallback instance.
+2. The partner rule for the main agent's provider in the user's own instructions, such as a global `CLAUDE.md` or `AGENTS.md`: one default instance, or candidates with a rule to choose among them and optionally a fallback instance.
 3. Neither exists: list the eligible instances from `orchestrator_capabilities` and ask the user once which one to use. Suggest recording the answer in their instructions.
 
-When the instructions give several candidates, drop each one that is unavailable (see below), run the budget gate on each remaining candidate, and apply the user's rule to the results. The rule decides which results qualify. A candidate whose gate returns `ask` drops out. When no candidate qualifies, take the fallback instance the instructions name, check that it is available, and run the gate on it. Redo this selection before every `delegate_task` call, so the partner account can change between rounds.
+When the instructions give candidates and a rule to choose among them, drop each candidate that is unavailable (see below), run the budget gate on each remaining one, and apply the user's rule to the results. The rule decides which results qualify, and a candidate whose gate returns `ask` never qualifies. When none qualifies, take the fallback instance the instructions name, check that it is available, and run the gate on it. When no fallback is named, it is unavailable, or its gate returns `ask`, ask the user: say which instances dropped out and why, with `usedPercent` and `resetsAt` for each `ask`. Redo this selection before every `delegate_task` call, so the partner account can change between rounds.
 
 When the user's instructions name an instance but no model, use the strongest model the chosen instance lists, at `high`.
 
 - Always set the reasoning option explicitly. Defaults differ per model and are often `low`.
 - Option ids differ per driver: `reasoningEffort` for Codex, `effort` for Claude. Use the ids that `orchestrator_capabilities` lists.
-- An instance is unavailable when it or its model is missing, has `canRunCrossProviderChildTask: false`, or lists constraints. When the user's instructions leave another candidate or a fallback still to try, drop it and move on. Otherwise do not pick another account on your own: tell the user what is unavailable and ask which instance to use, or whether to continue solo.
+- An instance is unavailable when it or its model is missing, has `canRunCrossProviderChildTask: false`, or lists constraints. Under a candidate rule, it drops out as described above. Otherwise do not pick another account on your own: tell the user what is unavailable and ask which instance to use, or whether to continue solo.
 
 ## Budget gate
 
@@ -69,8 +69,8 @@ Replace `<skill-directory>` with the directory that contains this `SKILL.md`. Th
 | `result` | Exit code | Meaning | Action |
 |---|---|---|---|
 | `go` | 0 | Under 70% used, or the window resets within 72 hours. | Delegate. |
-| `ask` | 1 | At least 70% used and the reset is more than 72 hours away. | When the user's instructions leave another candidate or a fallback still to try, drop this instance and move on (see "Choose the partner"). Otherwise ask the user before delegating. Show `usedPercent` and `resetsAt` of every instance that returned `ask`. Wait for the answer. |
-| `unknown` | 2 | The budget could not be verified. | Delegate, and tell the user in one line: budget not verified, with the `reason`. With several candidates, this applies only to the instance finally chosen. |
+| `ask` | 1 | At least 70% used and the reset is more than 72 hours away. | Under a candidate rule, this instance drops out (see "Choose the partner"). Otherwise ask the user before delegating. Show `usedPercent` and `resetsAt`. Wait for the answer. |
+| `unknown` | 2 | The budget could not be verified. | Delegate, and tell the user in one line: budget not verified, with the `reason`. Under a candidate rule, this applies only to the instance finally chosen. |
 
 Decide on the JSON `result`. If stdout has no JSON object, treat it as `unknown` with reason `no-output`, whatever the exit code. The exception is `invalid-instance-id`, which is a caller mistake: fix the id from `orchestrator_capabilities` and run the gate again.
 
