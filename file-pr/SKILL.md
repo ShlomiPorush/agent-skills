@@ -59,7 +59,7 @@ When the PR changes what users see in a graphical interface, capture screenshots
 2. Capture with browser automation such as Playwright, or with the project's own screenshot tooling. Show the state in which the change appears, not an unrelated default state.
 3. When the change is small, mark it so that a reviewer finds it at a glance. Prefer an outline that you inject into the page around the changed element before capture, on the same element in both shots. When you cannot change the page, draw the box on the image. When the change is too small to see in a full screen, crop to the relevant region and keep enough context to locate it.
 4. Use demo data only. Save the images outside the repository, in the temporary location that your instructions name, and never commit them. Use file names without spaces.
-5. Look at every image before you attach it. Confirm that it shows the intended change and that it contains no real personal data, email addresses, tokens, internal hostnames, or other secrets. If you cannot produce a clean image, leave it out and say why in the report.
+5. Look at every image before you attach it, because an upload may not be reversible. An image that you later remove from the body may stay reachable at its uploaded URL, and in a public repository anyone can open it. Confirm that it shows the intended change and that it contains no real personal data, email addresses, tokens, internal hostnames, or other secrets. If you cannot produce a clean image, leave it out and say why in the report.
 
 ## Write the PR
 
