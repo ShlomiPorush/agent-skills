@@ -75,13 +75,13 @@ Do the steps in this order. Steps 0 and 1 change nothing in the target.
 2. **Data and settings.** Tables for connections, clients, codes, device requests and hashed tokens, the admin settings, the audit events, the migration. (`architecture.md`, `consent-and-management.md`)
 3. **Authorization server.** Through the library: metadata, registration, PKCE, device flow, resource indicators, rotation and reuse, revocation, issuer change, rate limits, clean-up. (`server-oauth.md`)
 4. **Policy core and REST.** The closed table, the areas and kinds, the exposure test, the bearer check, the `access` and endpoints routes, the policy revision, limits, error codes. (`policy-and-channels.md`)
-5. **MCP.** The official MCP SDK for the stack, tools per area, the token verifier for `/mcp`, `Origin` validation, the instructions text, an audit entry per tool call. (`policy-and-channels.md`)
+5. **MCP.** The official MCP SDK for the stack, tools per area, the token verifier for `/mcp`, `Origin` validation, the instructions text, the server's icons and website, an audit entry per tool call. (`policy-and-channels.md`)
 6. **People's pages.** The consent page, the code page, the person's connections, the admin list and settings, all localized. (`consent-and-management.md`)
 7. **Client skill.** Copy `templates/`, rename `myapp`, set the constants, adapt `templates/client-skill.md`, serve the files, add the contract tests to CI. (`client-contract.md`, `distribution-and-versioning.md`, `templates/README.md`)
 8. **Temporary access**, only if Shlomi asked for it. (`temporary-access.md`)
 9. **Verify.** Work through the checklist in `testing.md`. Connect a real MCP client and the skill on Windows and on one POSIX system. Disconnect and delete every test connection, and check that none is left.
 
-Read `references/lessons.md` before steps 3, 4 and 7. Each lesson there cost a review round or a production fix.
+Read `references/lessons.md` before steps 3, 4, 5 and 7. Each lesson there cost a review round or a production fix.
 
 ## An existing implementation
 
@@ -94,6 +94,7 @@ When the product already has agent connection, this skill is the standard it mus
    - a device code presented again ends the grant;
    - `/mcp` validates `Origin` (DNS rebinding protection is on) and accepts the `Host` the proxy delivers;
    - a bearer next to a session cookie never reaches a closed route through the cookie;
+   - the MCP server gives its icons as inline `data:` URLs, PNG first, never as a URL of a file on the product;
    - every REST call, every token and revoke refusal, and every settings change leaves an audit entry;
    - the consent and code pages refuse framing (`DENY`);
    - the client sends its version and the server answers `update_skill`;
@@ -129,7 +130,7 @@ These are product decisions. Bring each one to Shlomi with a proposal. Never cop
 | `references/distribution-and-versioning.md` | Serving the skill, installing it from Git, telling an agent about a newer version. |
 | `references/testing.md` | Server tests, the race matrix, the contract suite, CI, the done checklist. |
 | `references/temporary-access.md` | Only when the product needs temporary elevated access. |
-| `references/lessons.md` | Before steps 3, 4 and 7. |
+| `references/lessons.md` | Before steps 3, 4, 5 and 7. |
 | `templates/README.md` | Step 7: adapting the bundled client scripts, tests and CI job. |
 
 ## Do not copy

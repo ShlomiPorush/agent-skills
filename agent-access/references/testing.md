@@ -35,6 +35,7 @@ When the policy headers become required, existing API tests break. A test helper
 - Limits: a body over the cap, an answer over the cap, a call over the deadline (`outcome_unknown`), more concurrent calls than the slots.
 - Audit: one entry per call with the right outcome. A failing audit write leaves the answer unchanged. A shutdown during a call still writes its entry.
 - MCP: `tools/list` shows only granted areas. A tool of another area is refused when called. `Origin` allowed, foreign (403) and missing (passes). `Host` allowed and refused, when the SDK checks it. An audit entry per call with the right outcome, including `unknown` for a timed-out call.
+- MCP icons: `initialize` lists the PNG first and the SVG second, each with its `mimeType` and `sizes`. Each `data:` URL decodes to the bytes of its logo file, and each URL is under 32 KB. `websiteUrl` is the public URL.
 
 ### Consent and management
 
@@ -79,7 +80,7 @@ When the product changes the command, add the case to the suite first and run it
 Some clients need a person at a terminal: `claude mcp login` does not finish without an interactive one. The official MCP SDK client can run the whole flow headless, with a real browser for the consent page. A live harness that polls the device flow honours the poll interval and `slow_down`.
 
 
-- Connect a real MCP client (for example Claude Code with `claude mcp add --transport http`) through the browser flow. Call a read tool and an act tool. Disconnect it from the person's page and check the next call fails.
+- Connect a real MCP client (for example Claude Code with `claude mcp add --transport http`) through the browser flow. Check that it shows the product's logo. Call a read tool and an act tool. Disconnect it from the person's page and check the next call fails.
 - Install the skill from the product's `/agents/skill/` the way the install note says, on Windows (PowerShell and Git Bash) and on one POSIX system. Connect, read, act, refresh (wait out the access token), disconnect.
 - Install the skill from the product's repository (unrendered) and connect with `--url`.
 - Check the consent and code pages in every language and theme the product supports, at phone width, and right to left when the product supports it.
@@ -98,6 +99,7 @@ Some clients need a person at a terminal: `claude mcp login` does not finish wit
 - [ ] The race matrix passes.
 - [ ] The consent POST checks `Origin` and JSON, and the cookie is `SameSite`.
 - [ ] `/mcp` validates `Origin`, and the `Host` each proxy delivers is allowed.
+- [ ] The MCP server lists the product's logo as inline `data:` icons, PNG first, and its `websiteUrl`, and a real client shows the logo.
 - [ ] The data sentence is in the client `SKILL.md`, every relevant tool and endpoint description, and the MCP instructions.
 - [ ] The enable switch and the maximum period are admin settings with defaults.
 - [ ] Every event in `consent-and-management.md` leaves an audit entry, without secrets.

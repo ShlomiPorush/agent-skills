@@ -129,6 +129,12 @@ Both protect the one rule that matters most: an action is never sent twice.
 - **Check the connection again inside each tool call.** The call may have waited for a slot, and the token may have been refreshed or revoked meanwhile.
 - **Audit every tool call** with the connection, the tool, the routes it ran and the outcome: `ok`, `error`, `denied` or `unknown` (a call that timed out, or a tool interrupted after it started a route). Never record success by default. Never log a secret.
 - **The server's instructions** say what the product holds, that the connection acts for one person with that person's permissions within the granted areas, to call `get_access` first, what agents never do, the data sentence, and: "When an action's outcome is unknown, read its result before trying again."
+- **The server's icon and website.** Clients show the server with the icon they find in `serverInfo.icons` of the `initialize` answer. Without one, a client may try the host's `/favicon.ico` and show a generic icon when that fails. Set the icons and `websiteUrl` through the SDK's server-info options as it documents them now (for example `icons` and `website_url` in the Python SDK), never by editing the answer. When the SDK cannot set them, that is a library gap for Shlomi.
+  - **Inline, never a file on the product.** Give each icon as a `data:` URL, which the specification allows. The specification tells clients to fetch icons without credentials, but some clients send the connection's `Authorization: Bearer` with an icon on the server's own origin. The product then treats the fetch as an agent request, and the closed table refuses it. Do not open a static route to agents for the logo.
+  - **PNG first, SVG second.** Clients that render icons must support PNG and JPEG, and only should support SVG, which can carry script. Some clients show only the first icon. List a square 128-pixel PNG with `mimeType: "image/png"` and `sizes: ["128x128"]`, then the SVG with `mimeType: "image/svg+xml"` and `sizes: ["any"]`. Use the product's PNG logo, or render the SVG to PNG once with a transparent background and keep the file in the repository.
+  - **Read at startup from the logo files**, so the icons follow a change of the logo.
+  - **Small.** Keep each `data:` URL, prefix included, under 32 KB. T3 Code drops one longer than 32,832 characters, which leaves room for a file of about 24 KB after base64.
+  - **`websiteUrl`** is the product's public URL.
 
 ## The data sentence
 
