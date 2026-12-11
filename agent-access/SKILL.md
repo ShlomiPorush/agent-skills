@@ -58,21 +58,22 @@ These hold in every adoption. Each reference file explains its rules and the rea
 11. **Localization.** Every string a person sees goes through the product's localization system. If the product has none by an owner's decision, keep the new strings in one module per feature and ask Shlomi to confirm the exception.
 12. **Secrets.** No tracked file holds a working value for a secret, in any environment. Secrets come from a CSPRNG: in development once into an ignored owner-only file that is never overwritten, in test and CI for each run. The stack refuses to start when a secret is missing or equals a placeholder. (`server-oauth.md`, the secrets table)
 13. **Client credentials.** The client keeps its connection in an owner-only folder in the user's home, keyed by the product's address, never in the skill's folder. It never prints a token. On Windows it sets the folder's ACL and reads it back. It never loosens permissions silently.
+14. **Releases side by side.** When the target rolls out a release beside the running one, agent-access's migrations add new tables, and each one gets its rollout ledger line in the same change. A change the running release cannot run beside, a new required variable, or a `docker-compose.yml` change makes a by-hand release: name it in the plan or gap table and in its changelog entry. Every job and start-up step agent-access adds runs in one instance at a time. (`architecture.md`, "Releases side by side")
 
 ## Adoption workflow
 
 Do the steps in this order. Steps 0 and 1 change nothing in the target.
 
-0. **Read the target.** Its stack and framework, sign-in and sessions, roles and two-factor, the settings store and admin pages, the audit log, localization, migrations, how it runs background jobs, its tests and CI, how it is deployed, and its public URL setting. Note every existing bearer or API-key channel (tokens for agents, workers, webhooks, proxies). Note every tracked file that holds a working secret value: report it to Shlomi, propose fixing it in a separate pull request before this work, and never copy it. Read `references/architecture.md`.
+0. **Read the target.** Its stack and framework, sign-in and sessions, roles and two-factor, the settings store and admin pages, the audit log, localization, migrations, how it runs background jobs, its tests and CI, how it is deployed and whether it rolls out releases side by side (a rollout ledger and release labels, `architecture.md`), and its public URL setting. Note every existing bearer or API-key channel (tokens for agents, workers, webhooks, proxies). Note every tracked file that holds a working secret value: report it to Shlomi, propose fixing it in a separate pull request before this work, and never copy it. Read `references/architecture.md`.
 1. **Choose, then ask.** Write a short plan for Shlomi with:
    - the OAuth library: name, version, maintenance, how each requirement in `server-oauth.md` maps to what it documents, and each gap. Check a library the product already uses first. If you cannot read the library's current documentation now, mark the mapping unverified and verify it before step 3;
    - the architecture: the agent acts as the signed-in person through the product's own routes, or it has its own identity on dedicated routes (`architecture.md` gives the criteria);
    - the product decisions in "Ask Shlomi" below, with a proposal for each;
-   - whether the product runs as one process (in-memory state) or several;
+   - whether the product runs as one process (in-memory state) or several, and when it rolls out releases side by side, whether this release rolls out or is updated by hand, and why (rule 14);
    - where each secret comes from in development, test, CI and the live check (rule 12).
 
    Stop until Shlomi answers.
-2. **Data and settings.** Tables for connections, clients, codes, device requests and hashed tokens, the admin settings, the audit events, the migration. (`architecture.md`, `consent-and-management.md`)
+2. **Data and settings.** Tables for connections, clients, codes, device requests and hashed tokens, the admin settings, the audit events, the migration with its ledger line when the target has one. (`architecture.md`, `consent-and-management.md`)
 3. **Authorization server.** Through the library: metadata, registration, PKCE, device flow, resource indicators, rotation and reuse, revocation, issuer change, rate limits, clean-up. (`server-oauth.md`)
 4. **Policy core and REST.** The closed table, the areas and kinds, the exposure test, the bearer check, the `access` and endpoints routes, the policy revision, limits, error codes. (`policy-and-channels.md`)
 5. **MCP.** The official MCP SDK for the stack, tools per area, the token verifier for `/mcp`, `Origin` validation, the instructions text, the server's icons and website, an audit entry per tool call. (`policy-and-channels.md`)
@@ -87,7 +88,7 @@ Read `references/lessons.md` before steps 3, 4, 5 and 7. Each lesson there cost 
 
 When the product already has agent connection, this skill is the standard it must meet. Do not rebuild what already meets it.
 
-1. **Audit.** Check the implementation against every rule above, every requirement S1 to S20 in `server-oauth.md`, the checks in `policy-and-channels.md` and `client-contract.md`, and the done checklist in `testing.md`. Test each requirement, do not only read the code: a requirement with no test is a gap row. Check these on purpose, since each was found in a working product:
+1. **Audit.** Check the implementation against every rule above (rule 14 only when the product rolls out releases side by side), every requirement S1 to S20 in `server-oauth.md`, the checks in `policy-and-channels.md` and `client-contract.md`, and the done checklist in `testing.md`. Test each requirement, do not only read the code: a requirement with no test is a gap row. Check these on purpose, since each was found in a working product:
    - the token store holds no usable token, code or device code value (read the stored rows, including the OAuth library's own store);
    - the consent POST checks `Origin` and requires JSON, beside the `SameSite` cookie, and grants only areas in the set the page offered (`consent-and-management.md`);
    - the losing decision of two consent answers is refused before the library saves a grant;
@@ -100,7 +101,7 @@ When the product already has agent connection, this skill is the standard it mus
    - the client sends its version and the server answers `update_skill`;
    - the PowerShell client reads its files with `FileShare` `ReadWrite` and `Delete`, and never sends a one-time secret through .NET `HttpClient`;
    - the client's kind, policy revision and retry rules match `client-contract.md` in all three versions.
-2. **Write the gap table** for Shlomi: the rule, what the product does now (with `file:line`), the change, its risk, and its effect on people (for example every connection ending once when token storage changes, or installed skills told to update). Mark what is a product decision. Add where each secret comes from in each environment, and the rollout order for installed clients.
+2. **Write the gap table** for Shlomi: the rule, what the product does now (with `file:line`), the change, its risk, and its effect on people (for example every connection ending once when token storage changes, or installed skills told to update). Mark what is a product decision. Add where each secret comes from in each environment, the rollout order for installed clients, and, when the product rolls out releases side by side, which release rolls out and which is updated by hand, with the reason (rule 14).
 3. **Stop for Shlomi's approval** of the plan. Then fix security gaps first, then the client contract, then the rest. Keep product decisions already made, unless one breaks a rule. Then it is a decision for Shlomi.
 4. **Raise `SKILL_REVISION`** when installed copies of the client must change, and port the contract suite from `templates/test/` to the product's client, with upgrade cases that start from the old client's files. A change the server enforces is a hard cut: deploy the server before installed copies update (`distribution-and-versioning.md`, "Rolling out a client change the server enforces").
 
@@ -122,7 +123,7 @@ These are product decisions. Bring each one to Shlomi with a proposal. Never cop
 
 | File | Read when |
 |---|---|
-| `references/architecture.md` | Always, at step 0. The two shapes, the data model, how a connection ends, and the choices this skill takes where the products differ. |
+| `references/architecture.md` | Always, at step 0. The two shapes, the data model, how a connection ends, releases side by side, and the choices this skill takes where the products differ. |
 | `references/server-oauth.md` | Choosing the library and building the authorization server. The secrets table. |
 | `references/policy-and-channels.md` | The route table, the exposure test, the REST and MCP channels. |
 | `references/consent-and-management.md` | The consent and code pages, the person's and the admin's pages, settings, audit. |

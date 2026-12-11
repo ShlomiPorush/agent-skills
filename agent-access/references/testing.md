@@ -106,6 +106,7 @@ Some clients need a person at a terminal: `claude mcp login` does not finish wit
 - [ ] Every string people see is in the localization system.
 - [ ] People see and disconnect their own connections. Admins see and disconnect every connection.
 - [ ] No tracked file holds a working secret value. Every stack refuses to start without its secrets.
+- [ ] Where releases roll out side by side: every migration has its ledger line and the ledger test passes, each by-hand release is named with its reason in the plan or gap table and its changelog entry, and a test with two instances shows that each job and start-up step agent-access adds runs in one of them at a time.
 - [ ] The contract suite passes in CI on Windows (Node, PowerShell 5.1, PowerShell 7) and macOS (Node, sh), or in the CI shape Shlomi decided.
 - [ ] The skill is served, installs from Git, and the version notice works for both.
 - [ ] The live checks passed, and the test connections are gone.
