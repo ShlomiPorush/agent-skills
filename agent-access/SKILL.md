@@ -93,6 +93,7 @@ When the product already has agent connection, this skill is the standard it mus
    - the losing decision of two consent answers is refused before the library saves a grant;
    - a device code presented again ends the grant;
    - `/mcp` validates `Origin` (DNS rebinding protection is on) and accepts the `Host` the proxy delivers;
+   - `/mcp` answers GET and DELETE with 405 and `Allow: POST`, and the server exits promptly on SIGTERM while an MCP client is connected;
    - a bearer next to a session cookie never reaches a closed route through the cookie;
    - the MCP server gives its icons as inline `data:` URLs, PNG first, never as a URL of a file on the product;
    - every REST call, every token and revoke refusal, and every settings change leaves an audit entry;

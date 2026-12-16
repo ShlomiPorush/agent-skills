@@ -35,6 +35,8 @@ When the policy headers become required, existing API tests break. A test helper
 - Limits: a body over the cap, an answer over the cap, a call over the deadline (`outcome_unknown`), more concurrent calls than the slots.
 - Audit: one entry per call with the right outcome. A failing audit write leaves the answer unchanged. A shutdown during a call still writes its entry.
 - MCP: `tools/list` shows only granted areas. A tool of another area is refused when called. `Origin` allowed, foreign (403) and missing (passes). `Host` allowed and refused, when the SDK checks it. An audit entry per call with the right outcome, including `unknown` for a timed-out call.
+- MCP methods: with a valid token, a GET with `Accept: text/event-stream` and a DELETE get 405 with `Allow: POST`, and a POST works. Without a token, the GET gets the 401 challenge.
+- Stopping: run the server as its container does, connect an official MCP client and leave it connected, then send SIGTERM. The server exits well before its stop timeout, with its shutdown work done.
 - MCP icons: `initialize` lists the PNG first and the SVG second, each with its `mimeType` and `sizes`. Each `data:` URL decodes to the bytes of its logo file, and each URL is under 32 KB. `websiteUrl` is the public URL.
 
 ### Consent and management
@@ -99,6 +101,7 @@ Some clients need a person at a terminal: `claude mcp login` does not finish wit
 - [ ] The race matrix passes.
 - [ ] The consent POST checks `Origin` and JSON, and the cookie is `SameSite`.
 - [ ] `/mcp` validates `Origin`, and the `Host` each proxy delivers is allowed.
+- [ ] `/mcp` takes only POST, and a server with an MCP client connected exits promptly on SIGTERM.
 - [ ] The MCP server lists the product's logo as inline `data:` icons, PNG first, and its `websiteUrl`, and a real client shows the logo.
 - [ ] The data sentence is in the client `SKILL.md`, every relevant tool and endpoint description, and the MCP instructions.
 - [ ] The enable switch and the maximum period are admin settings with defaults.
