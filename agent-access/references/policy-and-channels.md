@@ -116,6 +116,7 @@ Both protect the one rule that matters most: an action is never sent twice.
 ## The MCP channel
 
 - **The official MCP SDK for the stack**, Streamable HTTP at `/mcp`, stateless, JSON answers. Mount it so `/mcp` is not redirected to `/mcp/`.
+- **Only POST.** Every other method on `/mcp` gets 405 with `Allow: POST`. Check the token first, so a request without a valid one still gets the 401 challenge. Otherwise the SDK can answer a GET with an event stream that a stateless server never uses, and a client that keeps it open can delay a stopping server until the stop timeout kills it before its shutdown work is done. The MCP specification allows the 405, and the official clients treat it as normal. Use the SDK's documented refusal when the installed version has one. Otherwise refuse in the route, in front of the transport.
 - **The SDK's token verifier**, backed by the product's token store and bound to `<issuer>/mcp`. The SDK answers 401 with the protected resource metadata.
 - **`Origin` validation**, as the MCP transport specification requires: a request without `Origin` passes (non-browser clients), the issuer's origin passes, any other origin gets 403. Tests cover all three. Use what the SDK documents now:
   - When the SDK leaves it to middleware (the TypeScript SDK marks its own options deprecated), validate in middleware in front of the transport.
