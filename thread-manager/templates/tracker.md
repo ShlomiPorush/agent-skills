@@ -17,7 +17,7 @@ Merge queue: not run | none on any page | present or check failed: the user merg
 
 | Repository | T3 project | Default branch | Base commit | Verify command | Brief | Merge queue |
 |---|---|---|---|---|---|---|
-| `{OWNER}/{REPO}` | `{PROJECT_ID}` | `{DEFAULT_BRANCH}` | `{BASE_COMMIT}` | `{VERIFY_COMMAND}` | `{RUN_DIR}\brief-{REPO}.md` | not run |
+| `{OWNER}/{REPO}` | `{PROJECT_ID}` | `{DEFAULT_BRANCH}` | `{BASE_COMMIT}` | `{VERIFY_COMMAND}` | `{RUN_DIR}\brief-{OWNER}-{REPO}.md` | not run |
 
 ## Setup answers
 
@@ -32,11 +32,11 @@ Record the user's answers word for word.
 
 ## Items
 
-`Depends on` is `<item> <STATE>` or `none`. `Grouped` is `yes` once the worker thread is in the run's group.
+`Depends on` is `<item> <STATE>`, with `met` added once that state is reached, or `none`. `Grouped` is `yes` once the worker thread is in the run's group. Only threads this run manages get a row.
 
-| Item | Repository | Wave | Depends on | Thread | Grouped | Branch | Status | Plan | Rev | PR | Reviewed head | Updated (UTC) | Notes |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| | | | none | | no | | QUEUED | none | 0 | | | | |
+| Item | Repository | T3 project | Wave | Depends on | Thread | Grouped | Branch | Status | Plan | Rev | PR | Reviewed head | Updated (UTC) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | | none | | no | | QUEUED | none | 0 | | | | |
 
 ## Decisions
 

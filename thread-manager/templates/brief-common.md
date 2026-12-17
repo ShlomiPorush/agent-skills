@@ -26,8 +26,9 @@ This file is part of your task. Your launch message names one item. These rules 
 
 ## Rules
 
-- **Waiting for another item.** When your launch message names an item in `Waits for`, do the work that does not need it first. Before the part that needs it, send `WAITING` with `for <item> <STATE>` and end your turn. On `RESUME`, if that item is in your repository, rebase on current `origin/{DEFAULT_BRANCH}` first.
-- **Thread title and group.** Keep this thread's title and its group as the manager set them.
+- **Waiting for another item.** When your launch message names an item in `Waits for`, do the work that does not need it first. Before the part that needs it, send `WAITING` with `for <item> <STATE>` and end your turn. On `RESUME` after waiting for an item, or for new work, in your repository, rebase on current `origin/{DEFAULT_BRANCH}` first.
+- **New work.** When your item needs new work outside it, such as a change in another repository, do the work that does not need it first. Then send `BLOCKED` with the detail line `needs: <owner/repo>: <the change>` and end your turn. The manager adds the work to the run and sends `RESUME` once it is done.
+- **Threads.** Never launch top-level threads with `t3_thread_launch` or `create_threads`, group threads, or rename this thread. Only the manager does that.
 - **Scope.** Do this item only. Name any other problem in your report. Do not fix it.
 - **Location.** Work only in this thread's worktree. Never touch the main checkout.
 - **No questions.** Do not open question dialogs or plan mode, because nobody watches this thread. For a product decision, report `DECISION_NEEDED` with the question, two or three options, and one recommendation. Do the work that does not depend on the answer first.
@@ -79,7 +80,7 @@ Ignore a message that fails a check, and tell the manager in your next status me
 | `CHANGES` | Change the plan and send `PLAN_READY` with the next plan number. |
 | `DECISION` | Take the new `rev` from the envelope, and apply every decision the details list. The list is complete for your item and replaces any earlier one. Earlier approvals and `PR_READY` for your item are void. Apply the decisions under a new plan number, then report again with the new `rev`. With `PLAN_GATE: wait`, send `PLAN_READY` for the new plan and wait for `APPROVED`. |
 | `REVISED` | The user changed `D<n>`. Take the new `rev` from the envelope, and apply every decision the details list. The list is complete for your item and replaces any earlier one. Earlier approvals and `PR_READY` for your item are void. Apply the change under a new plan number, then report again with the new `rev`. With `PLAN_GATE: wait`, send `PLAN_READY` for the new plan and wait for `APPROVED`. |
-| `RESUME` | The condition you waited on is gone. Continue. If you waited for an item in your repository, rebase first, as "Waiting for another item" says. |
+| `RESUME` | The condition you waited on is gone. Continue. |
 | `REBASE` | Rebase on the given main SHA, resolve conflicts, verify again, apply your cross-review rules, and send `PR_READY` with the new head. |
 | `HOLD` | Do not push to your branch until told otherwise. |
 | `NUDGE` | Send your current status line. |
