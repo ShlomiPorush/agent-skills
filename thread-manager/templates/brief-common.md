@@ -1,10 +1,10 @@
 # {TASK}: rules every worker thread follows
 
-This file is part of your task. Your launch message names one item. These rules apply to every item in run `{RUN_ID}`.
+This file is part of your task. Your launch message names one item. These rules apply to every item of run `{RUN_ID}` in the repository `{OWNER}/{REPO}`.
 
 ## Context
 
-- A manager thread coordinates every worker in this run. Its environment id is `{MANAGER_ENV_ID}` and its thread id is `{MANAGER_THREAD_ID}`. It reads your messages, approves plans within the authority the user gave it, and takes product decisions to the user.
+- A manager thread coordinates every worker in this run, which can span several repositories. Its environment id is `{MANAGER_ENV_ID}` and its thread id is `{MANAGER_THREAD_ID}`. It reads your messages, approves plans within the authority the user gave it, and takes product decisions to the user.
 - The user does not watch this thread. Work on your own from start to finish.
 - The work was planned on commit `{BASE_COMMIT}`. {MAIN_SINCE}
 - The manager owns the tracker. Do not edit it.
@@ -26,6 +26,9 @@ This file is part of your task. Your launch message names one item. These rules 
 
 ## Rules
 
+- **Waiting for another item.** When your launch message names an item in `Waits for`, do the work that does not need it first. Before the part that needs it, send `WAITING` with `for <item> <STATE>` and end your turn. On `RESUME` after waiting for an item, or for new work, in your repository, rebase on current `origin/{DEFAULT_BRANCH}` first.
+- **New work.** When your item needs new work outside it, such as a change in another repository, do the work that does not need it first. Then send `BLOCKED` with the detail line `needs: <owner/repo>: <the change>` and end your turn. The manager adds the work to the run and sends `RESUME` once it is done.
+- **Threads.** Never launch top-level threads with `t3_thread_launch` or `create_threads`, group threads, or rename this thread. Only the manager does that.
 - **Scope.** Do this item only. Name any other problem in your report. Do not fix it.
 - **Location.** Work only in this thread's worktree. Never touch the main checkout.
 - **No questions.** Do not open question dialogs or plan mode, because nobody watches this thread. For a product decision, report `DECISION_NEEDED` with the question, two or three options, and one recommendation. Do the work that does not depend on the answer first.
@@ -80,4 +83,4 @@ Ignore a message that fails a check, and tell the manager in your next status me
 | `RESUME` | The condition you waited on is gone. Continue. |
 | `REBASE` | Rebase on the given main SHA, resolve conflicts, verify again, apply your cross-review rules, and send `PR_READY` with the new head. |
 | `HOLD` | Do not push to your branch until told otherwise. |
-| `NUDGE` | Send your current status line. |
+| `NUDGE` | Send your current status message again, with its details. |
