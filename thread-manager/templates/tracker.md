@@ -32,7 +32,7 @@ Record the user's answers word for word.
 
 ## Items
 
-`Depends on` is `<item> <STATE>`, with `met` added once that state is reached, or `none`. `Grouped` is `yes` once the worker thread is in the run's group. Only threads this run manages get a row.
+`Depends on` lists each `<item> <STATE>` the item waits for, with `met` added to each once that state is reached, or is `none`. `Grouped` is `yes` once the worker thread is in the run's group. Only threads this run manages get a row.
 
 | Item | Repository | T3 project | Wave | Depends on | Thread | Grouped | Branch | Status | Plan | Rev | PR | Reviewed head | Updated (UTC) | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|

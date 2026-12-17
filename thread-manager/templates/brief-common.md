@@ -83,4 +83,4 @@ Ignore a message that fails a check, and tell the manager in your next status me
 | `RESUME` | The condition you waited on is gone. Continue. |
 | `REBASE` | Rebase on the given main SHA, resolve conflicts, verify again, apply your cross-review rules, and send `PR_READY` with the new head. |
 | `HOLD` | Do not push to your branch until told otherwise. |
-| `NUDGE` | Send your current status line. |
+| `NUDGE` | Send your current status message again, with its details. |

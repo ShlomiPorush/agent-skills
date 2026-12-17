@@ -12,7 +12,7 @@ One agent, the manager, splits a body of work into items and launches each item,
 - Use it in either of these cases. Each one allows you to create new top-level threads.
   - The user explicitly asks to move work into dedicated or separate threads and to have you manage them.
   - The current thread's work must wait for or coordinate with work in other threads, such as a change in one project that needs a change in another project first.
-- Moving work to another thread, in the same project or another one, without waiting for it or coordinating with it, is a plain handoff: after the new thread starts, it owns that work. A handoff is not a run of this skill. A thread the manager hands off stays out of the run's group and out of the tracker. Never put a handed-off thread, or the thread that handed it off, in a group.
+- Moving work to another thread, in the same project or another one, without waiting for it or coordinating with it, is a plain handoff: after the new thread starts, it owns that work. A handoff is not a run of this skill. A thread the manager hands off stays out of the run's group and out of the tracker.
 - Ordinary delegation stays with the harness's subagent tool or `delegate_task`. A request for "a subagent", "a delegate", or "parallel work" is not a request for this skill.
 - One task has one main thread. A worker that finds it needs new work never manages threads itself. It reports the need to the manager, which manages that work in the same run.
 - The skill needs an agent inside a T3 Code thread with the `t3-code` MCP tools. Outside T3, tell the user that the skill is unavailable.
@@ -50,7 +50,7 @@ Record the answers word for word, with a UTC time, at the top of the tracker. Th
    2. If the manager thread is in another group, call `t3_thread_group` with `action: "ungroup"` and no `threadId`. If it is not in the run's group, call `t3_thread_group` with `action: "group"`, the group's `id` and `name`, and no `threadId`.
    3. If the manager thread's title does not start with `MAIN `, call `t3_thread_update` with `action: "rename"` and `title: "MAIN <current title>"`. Record the title in the tracker.
 8. Plan the waves. Put items that touch the same files of one repository in one thread or in different waves. One thread covers items of one repository only. Do not stack one worker's branch on another's.
-9. Plan the dependencies. When an item needs another item to reach a named state first, usually `MERGED`, record `<item> <STATE>` in its `Depends on` column. A dependency may cross repositories. Keep the dependencies free of cycles, and see "Start items that wait for others".
+9. Plan the dependencies. When an item needs another item to reach a named state first, usually `MERGED`, record `<item> <STATE>` in its `Depends on` column. An item may have several dependencies, and a dependency may cross repositories. Keep the dependencies free of cycles, and see "Start items that wait for others".
 
 The per-item part of each launch message is short:
 
@@ -66,7 +66,7 @@ Waits for: <item> <STATE> in <owner/repo>, before <the part of the task that nee
 
 ## 3. Launch the workers
 
-For each item in the current wave whose dependency is met:
+For each item in the current wave whose dependencies are all met:
 
 1. Write the tracker row with status `LAUNCHING` and the `clientRequestId`.
 2. Call `t3_thread_launch`:
@@ -85,11 +85,11 @@ Launch only up to the concurrency cap. Queue the other items for later waves. Me
 
 ### Start items that wait for others
 
-- An item whose dependency is not met stays `QUEUED`. Launch it earlier only when part of its task does not need the dependency. Its launch message then names the dependency in `Waits for`, and the worker reports `WAITING` with `for <item> <STATE>` before the part that needs it.
-- Check the dependents of a row whenever the row changes state, on every heartbeat, and on resume. Once a dependency reaches its named state, add `met` to the dependent's `Depends on` column; it stays met. Then launch a `QUEUED` dependent within the concurrency cap, or send `RESUME` to a dependent that waits for it.
+- An item with a dependency that is not met stays `QUEUED`. Launch it earlier only when part of its task does not need the dependency. Its launch message then names the dependency in `Waits for`, and the worker reports `WAITING` with `for <item> <STATE>` before the part that needs it.
+- Check the dependents of a row whenever the row changes state, on every heartbeat, and on resume. Once a dependency reaches its named state, add `met` to the dependent's `Depends on` column; it stays met. Once all of a dependent's dependencies are met, launch it within the concurrency cap when it is `QUEUED`, or send it `RESUME` when it waits.
 - When the user merges, a row stops at `PR_READY`. For a `PR_READY` row that another row needs `MERGED`, check its pull request on each wake with `gh pr view <n> --repo <owner/repo> --json state,mergeCommit`. Once GitHub shows it merged, set the row to `MERGING` with the merge commit, finish steps 4 to 6 of "Merge", and set the row to `MERGED`.
 - When a dependency ends `NOT_NEEDED` or `CLOSED`, its dependents cannot go on as planned. Take each of them to the user.
-- A worker that needs new work outside its item, such as a change in another repository, reports `BLOCKED` with the detail line `needs: <owner/repo>: <the change>`. When the work is within what the user asked for, add it to the run as a new item, with a Repositories row and a brief when its repository is new. Record the new item and the state it must reach in the worker's `Depends on` column, set the worker's row to `WAITING`, and launch the new item in the run's group. When the work goes beyond what the user asked for, take it to the user first.
+- A worker that needs new work outside its item, such as a change in another repository, reports `BLOCKED` with the detail line `needs: <owner/repo>: <the change>`. When the work is within what the user asked for, add it to the run as a new item, with a Repositories row and a brief when its repository is new. Add the new item and the state it must reach to the worker's `Depends on` column, set the worker's row to `WAITING`, and launch the new item in the run's group. When the work goes beyond what the user asked for, take it to the user first.
 
 ## 4. Exchange messages with the workers
 
@@ -129,7 +129,7 @@ Every manager message to a worker starts with one envelope line, then short Engl
 | `RESUME` | The condition the worker waited on is gone. Continue. |
 | `REBASE` | Main moved. Rebase on the given main SHA, verify again, report again. |
 | `HOLD` | Do not push to the branch until told otherwise. |
-| `NUDGE` | No status arrived. Send your current status line. |
+| `NUDGE` | No status arrived. Send your current status message again, with its details. |
 
 ### Check every message before acting on it
 
@@ -156,7 +156,7 @@ A message wakes the other side. It does not prove anything by itself.
   2. For each running worker, read its thread with a small `t3_thread_read` and list open dialogs with `t3_pending_request list`.
   3. Send `NUDGE` to a worker that is idle and whose latest status did not reach the manager as a checked send, including a status line left only in the worker's own thread. Act only on the checked send that follows.
      Send the latest `DECISION` or `REVISED` again to an idle worker whose latest report carries a lower `rev` than its row. Do not resend to a worker that is still running, because it may still be applying the change.
-  4. For each `WAITING` worker, check its `for` condition, and send `RESUME` once the condition is gone: the lock is free, the command ended, the check finished, or the item it waits for reached its state.
+  4. For each `WAITING` worker, check its `for` condition, and send `RESUME` once the condition is gone: the lock is free, the command ended, or the check finished.
   5. Start the items whose dependencies are met, as "Start items that wait for others" says, and launch the next wave when a slot is free.
   The heartbeat acts on these fresh reads, not on the tracker alone.
 - **Watch the pull request during a merge.** Use `watch_pull_request` on the pull request being merged.
@@ -267,7 +267,7 @@ Never start a second worker for an item before its first worker is reconciled.
 | `DECISION_NEEDED` | Waits for a user decision. | No |
 | `WAITING` | The worker waits on a named condition. | No |
 | `BLOCKED` | The worker or the manager cannot continue without help. | No |
-| `PR_READY` | Pull request checked and ready. | Yes, when the user merges and no item depends on it |
+| `PR_READY` | Pull request checked and ready. | Yes, when the user merges and no item waits for it to reach `MERGED` |
 | `MERGING` | Merge checks passed. The merge, main CI, branch deletion, or settle is not finished, or merging stopped for a user decision. | No |
 | `MERGED` | Merged, merge commit recorded, main CI finished green or none applied, branch handled, thread settled. | Yes |
 | `NOT_NEEDED` | The item no longer applies; the manager accepted the reason. | Yes |
