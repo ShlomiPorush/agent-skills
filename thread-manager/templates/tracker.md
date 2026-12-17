@@ -5,13 +5,19 @@ All times are UTC with a `Z` suffix. Convert them only in messages to the user.
 ## Run
 
 - Run id: `{RUN_ID}`
-- Manager: environment `{MANAGER_ENV_ID}`, thread `{MANAGER_THREAD_ID}`
-- Repository: `{OWNER}/{REPO}`, default branch `{DEFAULT_BRANCH}`, base commit `{BASE_COMMIT}`
-- Brief: `{RUN_DIR}\brief-common.md`
+- Manager: environment `{MANAGER_ENV_ID}`, thread `{MANAGER_THREAD_ID}`, title `MAIN <title>`
+- Group: id `{GROUP_ID}`, name `{GROUP_NAME}`
 - Heartbeat: `none` | `creating` | `<scheduled task id>` (title `{RUN_ID} heartbeat`)
 - Watched pull requests: none
-- Merge queue check (this repository): not run | none on any page | present or check failed: the user merges
 - Merge order: not set
+
+## Repositories
+
+Merge queue: not run | none on any page | present or check failed: the user merges.
+
+| Repository | T3 project | Default branch | Base commit | Verify command | Brief | Merge queue |
+|---|---|---|---|---|---|---|
+| `{OWNER}/{REPO}` | `{PROJECT_ID}` | `{DEFAULT_BRANCH}` | `{BASE_COMMIT}` | `{VERIFY_COMMAND}` | `{RUN_DIR}\brief-{REPO}.md` | not run |
 
 ## Setup answers
 
@@ -26,9 +32,11 @@ Record the user's answers word for word.
 
 ## Items
 
-| Item | Wave | Thread | Branch | Status | Plan | Rev | PR | Reviewed head | Updated (UTC) | Notes |
-|---|---|---|---|---|---|---|---|---|---|---|
-| | | | | QUEUED | none | 0 | | | | |
+`Depends on` is `<item> <STATE>` or `none`. `Grouped` is `yes` once the worker thread is in the run's group.
+
+| Item | Repository | Wave | Depends on | Thread | Grouped | Branch | Status | Plan | Rev | PR | Reviewed head | Updated (UTC) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | none | | no | | QUEUED | none | 0 | | | | |
 
 ## Decisions
 
