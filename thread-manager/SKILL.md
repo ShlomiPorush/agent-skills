@@ -49,6 +49,7 @@ Record the answers word for word, with a UTC time, at the top of the tracker. Th
    1. If the tracker records a group, use it. Otherwise, if the manager thread already has a `group`, reuse its id and name, or else make a new UUID and a short name. Record the group id and name in the tracker.
    2. If the manager thread is in another group, call `t3_thread_group` with `action: "ungroup"` and no `threadId`. If it is not in the run's group, call `t3_thread_group` with `action: "group"`, the group's `id` and `name`, and no `threadId`.
    3. If the manager thread's title does not start with `MAIN `, call `t3_thread_update` with `action: "rename"` and `title: "MAIN <current title>"`. Record the title in the tracker.
+   4. If `t3_thread_list` shows the manager thread with `pinned: false`, call `t3_thread_organize` with `action: "pin"` and no `threadId`. A pinned thread stays at the top of its group. Never pin a worker.
 8. Plan the waves. Put items that touch the same files of one repository in one thread or in different waves. One thread covers items of one repository only. Do not stack one worker's branch on another's.
 9. Plan the dependencies. When an item needs another item to reach a named state first, usually `MERGED`, record `<item> <STATE>` in its `Depends on` column. An item may have several dependencies, and a dependency may cross repositories. Keep the dependencies free of cycles, and see "Start items that wait for others".
 
@@ -227,7 +228,7 @@ When a pull request falls behind main:
 
 Read the tracker, then reconcile before any new action:
 
-- The main thread: repeat step 7 of "Prepare the run" with the group in the tracker, so the manager thread is in the group and its title starts with `MAIN `.
+- The main thread: repeat step 7 of "Prepare the run" with the group in the tracker, so the manager thread is in the group, pinned, and its title starts with `MAIN `.
 - Each row with a thread id: repeat step 4 of "Launch the workers", so the worker is in the run's group.
 - `heartbeat: creating`: look for the schedule with `list_scheduled_tasks` by its title. Record it, or retry the creation with the same `clientRequestId`.
 - `LAUNCHING`: retry `t3_thread_launch` with the same `clientRequestId`. It returns the thread that was already made. Record it, and group it as step 4 of "Launch the workers" says.
@@ -253,7 +254,7 @@ Never start a second worker for an item before its first worker is reconciled.
 3. **Stop every wake.** Delete the heartbeat with `delete_scheduled_task`, including any schedule whose title carries the run id but whose id was never recorded. Confirm with `list_scheduled_tasks`. Stop every pull request watch with `unwatch_pull_request`.
 4. **Settle** every worker thread whose item is terminal.
 5. **Clean up** per the user's rules, in each repository of the run: worktrees, local and remote branches, temporary clones, and containers the run created. Find them with `t3_worktree_list` and `git worktree list`. Clean up only for items that are `MERGED`, `NOT_NEEDED`, or `CLOSED` without unmerged commits. Never delete an unmerged branch or a worktree with uncommitted changes.
-6. **Keep the group and the title.** Leave every thread in the run's group, and leave the `MAIN ` prefix on the manager thread's title.
+6. **Keep the group, the title and the pin.** Leave every thread in the run's group, and leave the manager thread pinned with the `MAIN ` prefix on its title.
 7. **Report** to the user, in the user's language: the outcome, a table of items with repositories, thread links and states, the decisions taken, and every leftover.
 
 ## Tracker states
