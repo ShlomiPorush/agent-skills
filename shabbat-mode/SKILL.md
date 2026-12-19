@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Shabbat mode
 
-The user invoked this skill just before going offline for about a day, for Shabbat, a Jewish holiday, or Yom Kippur. In this skill, "Shabbat" means any of them, and "the window" means the time until the user returns. Nobody can answer you during the window. Work on your own, use the whole window, and leave everything ready for the user's return.
+The user invoked this skill just before going offline for about a day, for Shabbat, a Jewish holiday, or Yom Kippur. In this skill, "Shabbat" means any of them, and "the window" means the time until the user returns. Work on your own, use the whole window, and leave everything ready for the user's return.
 
 ## 1. Before the user leaves
 
@@ -32,10 +32,10 @@ The user invoked this skill just before going offline for about a day, for Shabb
 ## 4. Decisions while the user is away
 
 - **Reversible decisions.** Build the recommended option in a separate commit or pull request that is easy to undo. Record it for the summary, with how to undo it.
-- **Irreversible actions wait for the user:** making something public, deleting data, force-pushing a shared branch, and anything that touches production.
+- **Irreversible actions wait for the user:** making something public, deleting data, force-pushing a shared branch, and anything that touches production. Pushing a branch and opening a pull request in the repository the work belongs to is normal work, not making something public.
 - Never change existing behavior that the user relies on, even when the change looks like an improvement.
 - The user's standing rules apply during Shabbat as always, for example no setting that exists only as an environment variable. Shabbat is not a reason to relax them.
-- **Managed worker threads.** When you manage worker threads during the window, handle their product decisions yourself under this section instead of waiting for the user: build a reversible recommended option in a separate, easy-to-undo change and record it, and hold an irreversible one for the user. List every such decision in the summary.
+- **Managed worker threads.** When you manage worker threads during the window, handle their product decisions yourself under this section instead of waiting for the user, and list every such decision in the summary.
 
 ## 5. Never during Shabbat
 
@@ -83,7 +83,7 @@ Agents you start cannot load this skill, because it is manual-only. This holds f
 - Then, in this order:
   1. What is ready, with the merge order.
   2. What you decided alone, including the defaults you proceeded on, and how to undo each.
-  3. What waits for the user, one line each, with one recommendation each.
+  3. What waits for the user.
   4. What was not verified, including work that no partner reviewed (section 7).
-- Bring the pending decisions to the user one at a time, not as one long list: ask about the first, and bring the next after the user answers.
-- Expect the user's first requests to be the summary, then merging, then seeing the result in the dev environment. Prepare for those: every pull request ready with its merge order, and the dev environment running the latest verified work.
+- Bring the decisions that wait for the user one at a time, each with one recommendation, not as one long list: ask about the first, and bring the next after the user answers.
+- Expect the user's first requests to be the summary, then merging, then seeing the result in the dev environment. Prepare for those.
