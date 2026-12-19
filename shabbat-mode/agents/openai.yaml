@@ -1,0 +1,6 @@
+interface:
+  display_name: "Shabbat Mode"
+  short_description: "Keep working while the user is offline for Shabbat"
+  default_prompt: "Use $shabbat-mode: Shabbat is starting, so keep working as far as you can and leave what needs my approval for when I return."
+policy:
+  allow_implicit_invocation: false
