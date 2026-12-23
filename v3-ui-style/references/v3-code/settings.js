@@ -1,72 +1,170 @@
-// =============================================================================
-// SETTINGS PAGE - config editor, GeoIP/MaxMind, jobs, SMTP/IMAP connection tests
-// =============================================================================
-// Split out of app.js (phase 4). Classic script sharing the global scope;
-// loaded after utils.js and app.js in index.html.
-
-// =============================================================================
-// SETTINGS PAGE
-// =============================================================================
-
-// The open section; it has its own address (/settings/notifications). null: the first one
 let settingsTab = null;
 let settingsFirstTab = null;
 
-// Labels the key cannot spell well. Next to the other addresses, "Error Email" alone would not say whose errors
 const SETTINGS_LABEL_OVERRIDES = {
-    dmarc_error_email: 'Report Import Error Email',
-    eas_devices_retention_days: 'Retention Days',
-    tz: 'Time Zone',
-    // Outbound: what the setting does, in words; the search shows these names
-    suppression_enabled: 'Handle undeliverable mail automatically',
-    suppression_auto_detect: 'Read the mail logs for failures',
-    suppression_rspamd_sync: 'Sync with Rspamd',
-    suppression_hard_bounce_action: 'Permanent delivery failure',
-    suppression_soft_bounce_action: 'Temporary delivery failure',
-    queue_cleanup_enabled: 'Delete delayed mail',
-    queue_cleanup_block: 'Block the recipients of deleted delayed mail',
-    queue_cleanup_threshold_minutes: 'Queue age before deletion (minutes)',
-    suppression_soft_bounce_threshold: 'Temporary failures before blocking',
-    suppression_base_expiry_days: 'Base block length (days)',
-    suppression_max_expiry_days: 'Maximum block length (days)',
-    suppression_whitelist_domains: 'Exclude these domains',
-    agent_access_enabled: 'Enable agent access',
-    agent_access_url: 'App URL',
-    agent_access_max_days: 'Maximum access duration (days)'
+    mailcow_url: i18n.t('mailcow URL'),
+    rspamd_url: i18n.t('Rspamd URL'),
+    disabled_features: i18n.t('Disabled Features'),
+    mailcow_api_key: i18n.t('Read-only API key'),
+    mailcow_api_key_rw: i18n.t('Read-write API key'),
+    mailcow_api_timeout: i18n.t('API timeout (seconds)'),
+    mailcow_api_verify_ssl: i18n.t('Verify TLS certificates'),
+    rspamd_password: i18n.t('Rspamd password'),
+    fetch_interval: i18n.t('Fetch message and security logs every (seconds)'),
+    fetch_count_postfix: i18n.t('Postfix logs per request'),
+    fetch_count_rspamd: i18n.t('Rspamd logs per request'),
+    fetch_count_netfilter: i18n.t('Netfilter logs per request'),
+    fetch_max_pages: i18n.t('Maximum pages per fetch'),
+    retention_days: i18n.t('Keep mail logs (days)'),
+    blacklist_emails: i18n.t('Exclude email addresses'),
+    max_correlation_age_minutes: i18n.t('Stop linking after (minutes)'),
+    correlation_check_interval: i18n.t('Check for links every (seconds)'),
+    app_port: i18n.t('Container port'),
+    app_title: i18n.t('App title'),
+    app_logo_url: i18n.t('Logo URL'),
+    log_level: i18n.t('Log level'),
+    date_format: i18n.t('Date format'),
+    app_language: i18n.t('System language'),
+    time_format: i18n.t('Time format'),
+    debug: i18n.t('Debug mode'),
+    max_search_results: i18n.t('Maximum search results'),
+    csv_export_limit: i18n.t('Maximum CSV rows'),
+    scheduler_workers: i18n.t('Background jobs at once'),
+    blacklist_dns_servers: i18n.t('DNS resolvers'),
+    blacklist_source_server_ip: i18n.t('mailcow public IP'),
+    blacklist_source_transports: i18n.t('Transport IPs'),
+    blacklist_source_relayhosts: i18n.t('Relayhost IPs'),
+    blacklist_source_manual_hosts: i18n.t('Additional hosts'),
+    domain_spf_source_server_ip: i18n.t('mailcow public IP'),
+    domain_spf_source_transports: i18n.t('Transport IPs'),
+    domain_spf_source_relayhosts: i18n.t('Relayhost IPs'),
+    domain_spf_source_manual_hosts: i18n.t('Additional sending hosts'),
+    domain_spf_source_dmarc_history: i18n.t('IPs from DMARC reports'),
+    basic_auth_enabled: i18n.t('Enable Basic Auth'),
+    auth_username: i18n.t('Username'),
+    auth_password: i18n.t('Password'),
+    auth_max_failure_clients: i18n.t('Maximum tracked sign-in addresses'),
+    oauth2_enabled: i18n.t('Enable OAuth2 / OIDC'),
+    oauth2_provider_name: i18n.t('Provider name'),
+    oauth2_issuer_url: i18n.t('Issuer URL'),
+    oauth2_authorization_url: i18n.t('Authorization URL'),
+    oauth2_token_url: i18n.t('Token URL'),
+    oauth2_userinfo_url: i18n.t('User info URL'),
+    oauth2_client_id: i18n.t('Client ID'),
+    oauth2_client_secret: i18n.t('Client secret'),
+    oauth2_redirect_uri: i18n.t('Redirect URI'),
+    oauth2_scopes: i18n.t('Scopes'),
+    oauth2_use_oidc_discovery: i18n.t('Discover endpoints automatically'),
+    oauth2_trust_unverified_email: i18n.t('Trust unverified email addresses'),
+    session_secret_key: i18n.t('Session signing key'),
+    session_max_entries: i18n.t('Maximum active sessions'),
+    smtp_enabled: i18n.t('Enable email delivery'),
+    smtp_host: i18n.t('SMTP host'),
+    smtp_port: i18n.t('SMTP port'),
+    smtp_use_tls: i18n.t('Use STARTTLS'),
+    smtp_use_ssl: i18n.t('Use implicit TLS'),
+    smtp_verify_ssl: i18n.t('Verify TLS certificates'),
+    smtp_user: i18n.t('SMTP username'),
+    smtp_password: i18n.t('SMTP password'),
+    smtp_from: i18n.t('From address'),
+    smtp_relay_mode: i18n.t('Send without authentication'),
+    admin_email: i18n.t('Admin email'),
+    blacklist_alert_email: i18n.t('Blocklist alert email'),
+    enable_weekly_summary: i18n.t('Send weekly summary'),
+    dns_change_alerts_enabled: i18n.t('Alert on DNS changes'),
+    smtp_abuse_enabled: i18n.t('Block mailboxes over the limit'),
+    smtp_abuse_threshold: i18n.t('Message limit'),
+    smtp_abuse_window_minutes: i18n.t('Count messages over (minutes)'),
+    smtp_abuse_revoke_app_passwords: i18n.t('Revoke app passwords when blocking'),
+    smtp_abuse_unblock_grace_minutes: i18n.t('Pause blocking after re-enabling (minutes)'),
+    smtp_abuse_help_address: i18n.t('Support email'),
+    anomaly_detection_enabled: i18n.t('Enable anomaly alerts'),
+    anomaly_check_interval: i18n.t('Check every (minutes)'),
+    anomaly_volume_multiplier: i18n.t('Sending rate multiplier'),
+    anomaly_volume_min_messages: i18n.t('Minimum messages before a volume alert'),
+    anomaly_baseline_days: i18n.t('Learn usual sending over (days)'),
+    anomaly_auth_failure_threshold: i18n.t('Failed logins before an alert'),
+    anomaly_alert_cooldown_hours: i18n.t('Wait before repeating an alert (hours)'),
+    dmarc_retention_days: i18n.t('Keep reports (days)'),
+    dmarc_manual_upload_enabled: i18n.t('Allow report uploads'),
+    dmarc_allow_report_delete: i18n.t('Allow report deletion'),
+    dmarc_insights_window_days: i18n.t('Review reports from the last (days)'),
+    dmarc_insights_pass_threshold: i18n.t('Minimum DMARC pass rate (%)'),
+    dmarc_insights_min_volume: i18n.t('Minimum messages before a suggestion'),
+    dmarc_imap_enabled: i18n.t('Import reports automatically'),
+    dmarc_imap_host: i18n.t('IMAP host'),
+    dmarc_imap_port: i18n.t('IMAP port'),
+    dmarc_imap_use_ssl: i18n.t('Use TLS'),
+    dmarc_imap_verify_ssl: i18n.t('Verify TLS certificates'),
+    dmarc_imap_user: i18n.t('IMAP username'),
+    dmarc_imap_password: i18n.t('IMAP password'),
+    dmarc_imap_folder: i18n.t('Report folders'),
+    dmarc_imap_delete_after: i18n.t('Delete emails after import'),
+    dmarc_imap_interval: i18n.t('Import every (seconds)'),
+    dmarc_imap_run_on_startup: i18n.t('Import when the app starts'),
+    dmarc_imap_batch_size: i18n.t('Emails per batch'),
+    dmarc_imap_scan_all_unseen: i18n.t('Check all unread emails'),
+    maxmind_account_id: i18n.t('MaxMind account ID'),
+    maxmind_license_key: i18n.t('MaxMind license key'),
+    raw_logs_enabled: i18n.t('Collect service logs for the Logs page'),
+    raw_logs_fetch_interval: i18n.t('Fetch service logs every (seconds)'),
+    raw_logs_fetch_count: i18n.t('Logs per service per fetch'),
+    raw_logs_retention_days: i18n.t('Keep service logs (days)'),
+    rate_limits_retention_days: i18n.t('Keep rate limit history (days)'),
+    raw_logs_services: i18n.t('Services'),
+    quarantine_rules_max_actions: i18n.t('Maximum actions per run'),
+    quarantine_rules_interval: i18n.t('Run Auto-Rules every (minutes)'),
+    quarantine_rules_log_retention_days: i18n.t('Keep Auto-Rules history (days)'),
+    dmarc_error_email: i18n.t('Report import error email'),
+    eas_devices_retention_days: i18n.t('Keep inactive devices (days)'),
+    tz: i18n.t('Time zone'),
+    suppression_enabled: i18n.t('Handle failed mail automatically'),
+    suppression_auto_detect: i18n.t('Read the mail logs for failures'),
+    suppression_rspamd_sync: i18n.t('Sync with Rspamd'),
+    suppression_hard_bounce_action: i18n.t('Permanent delivery failure'),
+    suppression_soft_bounce_action: i18n.t('Temporary delivery failure'),
+    suppression_hard_bounce_excluded_codes: i18n.t('Other permanent failures to ignore'),
+    suppression_soft_bounce_excluded_codes: i18n.t('Other temporary failures to ignore'),
+    suppression_hard_bounce_standard_codes: i18n.t('Ignore common mail problems'),
+    suppression_soft_bounce_standard_codes: i18n.t('Ignore common mail problems'),
+    queue_cleanup_enabled: i18n.t('Delete delayed mail'),
+    queue_cleanup_block: i18n.t('Block new mail to addresses whose delayed mail was deleted'),
+    queue_cleanup_threshold_minutes: i18n.t('Delete mail after this many minutes'),
+    suppression_soft_bounce_threshold: i18n.t('Temporary failures before blocking'),
+    suppression_base_expiry_days: i18n.t('Days per failure'),
+    suppression_max_expiry_days: i18n.t('Longest block (days)'),
+    suppression_whitelist_domains: i18n.t('Ignore these domains'),
+    agent_access_enabled: i18n.t('Enable agent access'),
+    agent_access_url: i18n.t('App URL'),
+    agent_access_max_days: i18n.t('Maximum access duration (days)'),
+    session_idle_enabled: i18n.t('Sign out after inactivity'),
+    session_idle_timeout_minutes: i18n.t('Inactivity limit (minutes)'),
+    session_expiry_hours: i18n.t('Longest session (hours)')
 };
 
 const SETTINGS_LOCK_ICON = '<svg width="12" height="12" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"></path></svg>';
 
-// Settings the API returns masked as ******** (same list as the backend)
 const SETTINGS_SENSITIVE_KEYS = ['mailcow_api_key', 'mailcow_api_key_rw', 'auth_password', 'oauth2_client_secret', 'smtp_password',
     'dmarc_imap_password', 'session_secret_key', 'maxmind_license_key', 'rspamd_password'];
 
-/**
- * Show a verification modal before enabling Basic Auth.
- * The user must type the username and password to confirm they know
- * the credentials. Returns {username, password} on confirm, or null on cancel.
- */
 function showBasicAuthVerifyModal() {
     return new Promise((resolve) => {
-        // Remove any existing modal
         const existing = document.getElementById('basic-auth-verify-modal');
         if (existing) existing.remove();
 
-        // X, Cancel, Escape and Back cancel; a click outside does nothing, since
-        // the fields hold what was typed
         const { backdrop: overlay } = uiDialog({
-            id: 'basic-auth-verify-modal', title: 'Verify Credentials', size: 'sm', backdropClass: 'ui-confirm',
+            id: 'basic-auth-verify-modal', title: i18n.t('Verify credentials'), size: 'sm', backdropClass: 'ui-confirm',
             close: doCancel, bodyClass: 'ui-form-stack',
             body: `
-                    <div class="ui-banner ui-banner-warn"><div><b>Confirm before enabling Basic Auth</b>
-                        <p>Type the credentials you configured to verify you can log in after enabling authentication.</p></div></div>
-                    <label class="ui-label" for="verify-auth-username">Username
-                        <input type="text" id="verify-auth-username" class="ui-input" autocomplete="off" placeholder="Enter username"></label>
-                    <label class="ui-label" for="verify-auth-password">Password
-                        <input type="password" id="verify-auth-password" class="ui-input" autocomplete="off" placeholder="Enter password"></label>
+                    <div class="ui-banner ui-banner-warn"><div><b>${i18n.th('Enable Basic Auth')}</b>
+                        <p>${i18n.th('Enter the username and password you configured to confirm you can sign in.')}</p></div></div>
+                    <label class="ui-label" for="verify-auth-username">${i18n.th('Username')}
+                        <input type="text" id="verify-auth-username" class="ui-input" autocomplete="off" placeholder="${i18n.th('Enter username')}"></label>
+                    <label class="ui-label" for="verify-auth-password">${i18n.th('Password')}
+                        <input type="password" id="verify-auth-password" class="ui-input" autocomplete="off" placeholder="${i18n.th('Enter password')}"></label>
                     <p id="verify-auth-error" class="ui-banner ui-banner-fail" style="display:none"></p>`,
-            foot: `<button type="button" id="verify-auth-cancel" class="ui-btn">Cancel</button>
-                <button type="button" id="verify-auth-confirm" class="ui-btn ui-btn-primary">Verify & Enable</button>`,
+            foot: `<button type="button" id="verify-auth-cancel" class="ui-btn">${i18n.th('Cancel')}</button>
+                <button type="button" id="verify-auth-confirm" class="ui-btn ui-btn-primary">${i18n.th('Verify and enable')}</button>`,
         });
 
         const usernameInput = document.getElementById('verify-auth-username');
@@ -75,7 +173,6 @@ function showBasicAuthVerifyModal() {
         const cancelBtn = document.getElementById('verify-auth-cancel');
         const confirmBtn = document.getElementById('verify-auth-confirm');
 
-        // Focus username field
         setTimeout(() => usernameInput.focus(), 100);
 
         function cleanup() {
@@ -91,13 +188,13 @@ function showBasicAuthVerifyModal() {
             const username = usernameInput.value.trim();
             const password = passwordInput.value;
             if (!username) {
-                errorEl.textContent = 'Please enter a username.';
+                errorEl.textContent = i18n.t('Enter a username.');
                 errorEl.style.display = 'flex';
                 usernameInput.focus();
                 return;
             }
             if (!password) {
-                errorEl.textContent = 'Please enter a password.';
+                errorEl.textContent = i18n.t('Enter a password.');
                 errorEl.style.display = 'flex';
                 passwordInput.focus();
                 return;
@@ -109,9 +206,6 @@ function showBasicAuthVerifyModal() {
         cancelBtn.addEventListener('click', doCancel);
         confirmBtn.addEventListener('click', doConfirm);
 
-        // Enter in a field confirms; on a button (X, Cancel) it presses that button.
-        // Escape cancels through the layers (router.js); a click outside does
-        // nothing, since the fields hold what was typed
         overlay.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.target.closest('button')) {
                 e.preventDefault();
@@ -121,34 +215,157 @@ function showBasicAuthVerifyModal() {
     });
 }
 
-/**
- * Shows a confirmation modal when features are being disabled.
- * Lists the features and warns about permanent data deletion.
- * @param {string[]} featureIds - Array of feature IDs being newly disabled
- * @returns {Promise<boolean>} true if confirmed, false if cancelled
- */
+function oauth2TestDetailsText(details) {
+    if (!details) return '';
+    const lines = Object.entries(details).filter(([key]) => key !== 'claims').map(([key, value]) => `${key}: ${value ?? ''}`);
+    if (details.claims) lines.push(`claims: ${JSON.stringify(details.claims, null, 2)}`);
+    return lines.join('\n');
+}
+
+function showOAuth2VerifyModal(payload, provider) {
+    return new Promise((resolve) => {
+        document.getElementById('oauth2-verify-modal')?.remove();
+        let timer = null;
+        let closed = false;
+        let testId = null;
+
+        const { backdrop: overlay } = uiDialog({
+            id: 'oauth2-verify-modal', title: i18n.t('Test sign-in'), size: 'md', backdropClass: 'ui-confirm',
+            close: doCancel, bodyClass: 'ui-form-stack',
+            body: `
+                    <div class="ui-banner ui-banner-warn"><div><b>${i18n.th('Check the sign-in')}</b>
+                        <p>${i18n.th('Sign in with {0} to confirm it works before you save, so nobody is locked out.', i18n.markup(escapeHtml(provider)))}</p></div></div>
+                    <div id="oauth2-verify-state" class="ui-form-stack" role="status" aria-live="polite"></div>`,
+            foot: `<button type="button" id="oauth2-verify-cancel" class="ui-btn">${i18n.th('Cancel')}</button>
+                <button type="button" id="oauth2-verify-confirm" class="ui-btn ui-btn-primary" disabled>${i18n.th('Save')}</button>`,
+        });
+
+        const stateEl = document.getElementById('oauth2-verify-state');
+        const confirmBtn = document.getElementById('oauth2-verify-confirm');
+
+        function stop() {
+            closed = true;
+            if (timer) clearTimeout(timer);
+            timer = null;
+        }
+
+        function doCancel() {
+            stop();
+            overlay.remove();
+            resolve(null);
+        }
+
+        function doConfirm() {
+            if (confirmBtn.disabled || !testId) return;
+            stop();
+            overlay.remove();
+            resolve(testId);
+        }
+
+        function showDetails(details, open) {
+            const text = oauth2TestDetailsText(details);
+            if (!text) return '';
+            return `<details${open ? ' open' : ''}><summary>${i18n.th('Details')}</summary>
+                    <div class="ui-set-log">${text.split('\n').map(line => `<div>${escapeHtml(line)}</div>`).join('')}</div>
+                    <button type="button" class="ui-btn" data-oauth2-copy>${i18n.th('Copy details')}</button></details>`;
+        }
+
+        function showResult(result) {
+            confirmBtn.disabled = true;
+            const details = result.details;
+            if (result.ok) {
+                const unverified = result.unverified ? ` ${i18n.t('The provider did not verify this address.')}` : '';
+                stateEl.innerHTML = `<p class="ui-banner ui-banner-ok">${escapeHtml(`${result.message}${unverified} ${i18n.t('You would get: {0}.', result.access_label)}`)}</p>`;
+                confirmBtn.disabled = false;
+            } else {
+                stateEl.innerHTML = `<p class="ui-banner ui-banner-fail">${escapeHtml(result.message || i18n.t('The sign-in test failed.'))}</p>
+                    ${showDetails(details, true)}
+                    <button type="button" class="ui-btn" data-oauth2-retry>${i18n.th('Test again')}</button>`;
+            }
+            stateEl.querySelector('[data-oauth2-copy]')?.addEventListener('click', (e) => copyToClipboard(oauth2TestDetailsText(details), e, i18n.t('Details')));
+            stateEl.querySelector('[data-oauth2-retry]')?.addEventListener('click', begin);
+        }
+
+        async function poll() {
+            if (closed) return;
+            try {
+                const res = await authenticatedFetch(`/api/settings/test/oauth2/${encodeURIComponent(testId)}`);
+                if (!res.ok) throw await responseError(res);
+                const result = await res.json();
+                if (closed) return;
+                if (!result.done) {
+                    timer = setTimeout(poll, 1500);
+                    return;
+                }
+                showResult(result);
+            } catch (e) {
+                if (!closed) showResult({ ok: false, message: uiErrorText(e) });
+            }
+        }
+
+        async function begin() {
+            if (timer) clearTimeout(timer);
+            timer = null;
+            testId = null;
+            confirmBtn.disabled = true;
+            stateEl.innerHTML = '<div class="ui-loading"><div class="loading"></div><p>' + i18n.th('Preparing the sign-in...') + '</p></div>';
+            try {
+                const res = await authenticatedFetch('/api/settings/test/oauth2', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.fromEntries(Object.entries(payload).filter(([key]) => key.startsWith('oauth2_') || key === 'basic_auth_enabled' || key === 'auth_username'))),
+                });
+                if (!res.ok) throw await responseError(res);
+                const started = await res.json();
+                if (closed) return;
+                if (!started.ok) {
+                    showResult(started);
+                    return;
+                }
+                let redirectOrigin = '';
+                try {
+                    redirectOrigin = new URL(started.redirect_uri || '').origin;
+                } catch (e) {
+                    redirectOrigin = '';
+                }
+                if (started.redirect_uri && redirectOrigin !== window.location.origin) {
+                    showResult({ ok: false, message: i18n.t("The redirect URI points to {0}, but this page is open at {1}. Open the app at the redirect URI's address, or fix the redirect URI.", redirectOrigin || started.redirect_uri, window.location.origin) });
+                    return;
+                }
+                testId = started.test_id;
+                stateEl.innerHTML = `<a class="ui-btn ui-btn-primary" href="${escapeHtml(started.start_url)}" target="_blank" rel="noopener noreferrer">${i18n.th('Sign in with {0}', i18n.markup(escapeHtml(provider)))}</a>
+                    <p>${i18n.th('The sign-in opens in a new tab. Come back here when it is done.')}</p>`;
+                timer = setTimeout(poll, 1500);
+            } catch (e) {
+                if (!closed) showResult({ ok: false, message: uiErrorText(e) });
+            }
+        }
+
+        document.getElementById('oauth2-verify-cancel').addEventListener('click', doCancel);
+        confirmBtn.addEventListener('click', doConfirm);
+        begin();
+    });
+}
+
 function showFeatureDisableConfirmModal(featureIds) {
     return new Promise((resolve) => {
         const existing = document.getElementById('feature-disable-confirm-modal');
         if (existing) existing.remove();
 
-        // Build feature list HTML
         const featureListHtml = featureIds.map(id => {
             const feat = TOGGLEABLE_FEATURES.find(f => f.id === id);
             return `<li><b>${escapeHtml(feat ? feat.label : id)}</b>${feat && feat.description ? ` <span class="ui-muted">${escapeHtml(feat.description)}</span>` : ''}</li>`;
         }).join('');
-        const many = featureIds.length !== 1;
+        const count = featureIds.length;
 
-        // A question: no X; Cancel, Escape, Back, a click outside and a pull down cancel
         const { backdrop: overlay } = uiDialog({
-            id: 'feature-disable-confirm-modal', title: `Disable ${many ? featureIds.length + ' Features' : 'Feature'}?`,
-            label: 'Disable features', size: 'sm', role: 'alertdialog', backdropClass: 'ui-confirm', bodyClass: 'ui-form-stack',
+            id: 'feature-disable-confirm-modal', title: i18n.tn(count, 'Disable feature?', 'Disable {0} features?', count),
+            label: i18n.t('Disable features'), size: 'sm', role: 'alertdialog', backdropClass: 'ui-confirm', bodyClass: 'ui-form-stack',
             body: `
-                    <div class="ui-banner ui-banner-fail"><div><b>Stored data will be deleted</b>
-                        <p>All database records for ${many ? 'these features' : 'this feature'} will be permanently deleted. This cannot be undone.</p></div></div>
-                    <div><p class="ui-label">Features being disabled</p><ul class="ui-disable-list">${featureListHtml}</ul></div>`,
-            foot: `<button type="button" id="feature-disable-cancel" class="ui-btn">Cancel</button>
-                <button type="button" id="feature-disable-confirm" class="ui-btn ui-btn-danger-solid">Disable & Delete Data</button>`,
+                    <div class="ui-banner ui-banner-fail"><div><b>${i18n.th('Stored data will be deleted')}</b>
+                        <p>${escapeHtml(i18n.tn(count, 'All database records for this feature will be permanently deleted. This cannot be undone.', 'All database records for these features will be permanently deleted. This cannot be undone.'))}</p></div></div>
+                    <div><p class="ui-label">${i18n.th('Features being disabled')}</p><ul class="ui-disable-list">${featureListHtml}</ul></div>`,
+            foot: `<button type="button" id="feature-disable-cancel" class="ui-btn">${i18n.th('Cancel')}</button>
+                <button type="button" id="feature-disable-confirm" class="ui-btn ui-btn-danger-solid">${i18n.th('Disable and delete data')}</button>`,
         });
 
         const cancelBtn = document.getElementById('feature-disable-cancel');
@@ -159,8 +376,6 @@ function showFeatureDisableConfirmModal(featureIds) {
         cancelBtn.addEventListener('click', () => { cleanup(); resolve(false); });
         confirmBtn.addEventListener('click', () => { cleanup(); resolve(true); });
 
-        // Enter confirms, but on Cancel it presses Cancel; Escape cancels through
-        // the layers (router.js)
         overlay.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); cleanup(); resolve(true); }
         });
@@ -169,165 +384,273 @@ function showFeatureDisableConfirmModal(featureIds) {
             if (uiBackdropClick(e)) { cleanup(); resolve(false); }
         });
 
-        // Focus confirm button
         setTimeout(() => confirmBtn.focus(), 100);
     });
 }
 
-// Per-field descriptions (from env.example comments)
 var SETTINGS_FIELD_DESCRIPTIONS = {
-    // Anomaly detection
-    anomaly_detection_enabled: 'Watch each mailbox against its own normal sending pattern and alert on suspicious changes. Alerts only - nothing is ever blocked by this feature.',
-    anomaly_check_interval: 'How often to look for anomalies (minutes). This is also the size of the window each run examines.',
-    anomaly_volume_multiplier: 'How many times above its own normal rate a mailbox must send before alerting. Example: 5 = sending five times more than usual for that mailbox.',
-    anomaly_volume_min_messages: 'Noise floor: a mailbox must send at least this many messages in the window before a spike can alert. Prevents alerts on tiny numbers (2 messages instead of the usual 0).',
-    anomaly_baseline_days: 'How many days of history are used to learn what "normal" looks like for each mailbox.',
-    anomaly_auth_failure_threshold: 'Alert when a username collects this many failed login attempts within the window - typically a brute-force or password-guessing attack.',
-    anomaly_alert_cooldown_hours: 'After an alert for a mailbox, stay quiet about the same problem for this many hours. Prevents alert storms during an ongoing incident.',
+    app_language: i18n.t('The language of notifications, and of the app for anyone who has not chosen a language.'),
+    mailcow_api_key: i18n.t('Needs read access to logs.'),
+    mailcow_api_key_rw: i18n.t('Optional. Needed for actions that change mailcow.'),
+    rspamd_password: i18n.t('Needed to view and edit Rspamd maps.'),
+    rspamd_url: i18n.t('Leave empty for most setups.'),
+    mailcow_api_verify_ssl: i18n.t('Turn off only for a trusted server with a self-signed certificate.'),
 
-    // SMTP abuse protection
-    smtp_abuse_enabled: 'Automatically disable sending (SMTP) for a mailbox that crosses the limit below. The mailbox still receives mail; if its app passwords are revoked too, mail apps that sign in with one stop working. Requires a Read-Write mailcow API key.',
-    smtp_abuse_threshold: 'Maximum messages a single mailbox may send within the time window. Above this, sending is disabled for that mailbox. Set it comfortably above your busiest legitimate sender.',
-    smtp_abuse_window_minutes: 'The rolling time window used to count messages. Example: 100 messages / 60 minutes.',
-    smtp_abuse_revoke_app_passwords: 'Also delete the mailbox app passwords when blocking. Recommended: a compromised account usually sends through an app password, so revoking cuts the attacker off even if they know the password.',
-    smtp_abuse_unblock_grace_minutes: 'After you re-enable a mailbox manually, do not block it again automatically for this long. Without it the mailbox would be blocked again within a minute, because the old messages are still inside the counting window.',
-    smtp_abuse_help_address: 'Support address shown to the user in the email telling them their sending was paused. Falls back to the admin email.',
+    retention_days: i18n.t('Older mail logs are deleted automatically.'),
+    blacklist_emails: i18n.t('Separate addresses with commas.'),
 
-    // DMARC insights
-    dmarc_insights_window_days: 'How many days of DMARC reports to analyse when suggesting a policy change.',
-    dmarc_insights_pass_threshold: 'Minimum DMARC pass rate (%) before suggesting a stricter policy. Higher = more cautious advice.',
-    dmarc_insights_min_volume: 'Minimum number of reported messages before any recommendation is made, so advice is not based on a handful of messages.',
+    app_title: i18n.t('Shown in the browser tab.'),
+    app_logo_url: i18n.t('Leave empty to use the project icon.'),
+    scheduler_workers: i18n.t('More jobs at once can speed up updates but use more database connections.'),
+    debug: i18n.t('Shows detailed errors. Use only for development or troubleshooting.'),
 
-    // Rspamd
-    rspamd_url: 'Address of the Rspamd controller. Leave empty to reach it through mailcow itself (mailcow URL + /rspamd) - correct for most setups, including when this app runs on a different server. Only set it if this app can reach Rspamd directly on the network and the path through mailcow fails (for example a 302 from a reverse proxy). Same Docker network as mailcow: http://rspamd-mailcow:11334',
+    blacklist_dns_servers: i18n.t('Use your own resolver. In mailcow: 172.22.1.254.'),
+    blacklist_source_server_ip: i18n.t('Turn off if your server sends only through a relay.'),
+    blacklist_source_manual_hosts: i18n.t('Separate hosts with commas.'),
 
-    // DNS change alerts
-    dns_change_alerts_enabled: 'Alert when a domain SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record changes, when DNSSEC stops validating, or when a TLSA record no longer matches the mail server certificate, so you can update the records at your registrar. The alert names the domain and shows the old and new value. A failed DNS lookup never counts as a change.',
+    domain_spf_source_server_ip: i18n.t('Turn off if this IP does not send mail for your domains.'),
+    domain_spf_source_manual_hosts: i18n.t("If a host is not allowed by a domain's SPF record, that domain shows an SPF error on the Domains page. Separate hosts with commas."),
+    domain_spf_source_dmarc_history: i18n.t('Can cause false warnings.'),
 
-    // Blacklist checks
-    blacklist_dns_servers: 'DNS resolvers used for blacklist (RBL) lookups, comma-separated. Spamhaus rejects queries coming from public resolvers (Google, Cloudflare, Quad9), so this should be your own resolver - in a mailcow setup: 172.22.1.254. Leave empty to use the container default.',
-    blacklist_source_server_ip: 'Monitor the auto-detected WAN IP (reported by the mailcow status API) on spam blacklists (RBLs). Turn this off when outbound mail leaves through a relay host, so only the other sources are monitored. Default: true.',
-    blacklist_source_transports: 'Monitor the public IPs of active mailcow transports on spam blacklists. Each transport nexthop is resolved to all of its public IPs, so relay pools with several addresses are fully covered. Default: true.',
-    blacklist_source_relayhosts: 'Monitor the public IPs of active mailcow relayhosts (sender-dependent transports) on spam blacklists. Default: true.',
-    blacklist_source_manual_hosts: 'Additional hosts to monitor on spam blacklists, comma-separated. Accepts IPv4/IPv6 addresses and hostnames (a hostname is resolved to all of its public IPs). Monitored in addition to the sources above - these may also be hosts unrelated to this mailcow server.',
+    auth_password: i18n.t('Required for Basic Auth.'),
+    auth_max_failure_clients: i18n.t('Tracks failed Basic Auth sign-ins by IP address. Lower values make it easier to evade limits by switching addresses.'),
+    oauth2_enabled: i18n.t('Uses an external sign-in provider.'),
+    oauth2_provider_name: i18n.t('Shown on the sign-in button.'),
+    oauth2_trust_unverified_email: i18n.t('Users on the list match even when the provider has not verified their address. Turn on only if people cannot set their own address at the provider.'),
+    oauth2_issuer_url: i18n.t('Use the issuer URL from your provider.'),
+    oauth2_redirect_uri: i18n.t('Must match the redirect URI registered with your provider.'),
+    session_secret_key: i18n.t('Changing this key signs out other users, cancels OAuth2 sign-ins in progress and disconnects all agents. Each agent must be connected again.'),
+    session_expiry_hours: i18n.t('Counts from sign-in, even while the user is active. Shortening it signs out users already past the new limit.'),
+    session_max_entries: i18n.t('When full, new sign-ins must wait.'),
 
-    // Domain SPF check sources
-    domain_spf_source_server_ip: 'Validate the auto-detected WAN IP against each domain SPF record. Turn this off when outbound mail leaves through a relay host and the WAN IP is not supposed to be in your SPF records. Default: true.',
-    domain_spf_source_transports: 'Also validate the public IPs resolved from active mailcow transport nexthops against each domain SPF record. Enable when outbound mail leaves through transports whose IPs must be authorized in your SPF records. Default: false.',
-    domain_spf_source_relayhosts: 'Also validate the public IPs resolved from active mailcow relayhosts against each domain SPF record. Default: false.',
-    domain_spf_source_manual_hosts: 'Additional hosts that must pass each domain SPF check, comma-separated. Accepts IPv4/IPv6 addresses and hostnames. Outbound sending addresses only - every entry must pass the SPF check, so do not add addresses that never send mail (such as an inbound-only MX).',
-    domain_spf_source_dmarc_history: 'Also validate source IPs observed with a passing SPF result in the last 30 days of imported DMARC aggregate reports for each domain. Caution: with relaxed SPF alignment, an IP sending from an ESP subdomain can appear as an aligned pass without being listed in the domain own SPF record, which then shows up as a false warning here. Default: false.',
+    agent_access_url: i18n.t('Changing this address stops every agent from working. Connect each agent again using the new address.'),
+    agent_access_max_days: i18n.t('Existing access keeps its end date. To change it, edit the agent in the list below.'),
 
-    mailcow_url: 'Your mailcow instance URL (without trailing slash).',
-    mailcow_api_key: 'mailcow API key (Read-Only). Generate from System → Configuration → Access → Administrators → API in mailcow admin. Required permissions: Read access to logs. In mailcow the key must be active, and its allowed IPs must include the address this app connects from.',
-    mailcow_api_key_rw: 'mailcow API key (Read-Write). Optional. Generate a separate key from System → Configuration → Access → Administrators → API with write permissions. Used for actions such as quarantine, queue, Fail2Ban, rate limits and Rspamd maps. In mailcow the key must be active, and its allowed IPs must include the address this app connects from.',
-    mailcow_api_timeout: 'API request timeout in seconds.',
-    mailcow_api_verify_ssl: 'Verify SSL certificates when connecting to mailcow API. Set to false for development with self-signed certificates. Default: true.',
-    fetch_interval: 'Seconds between log fetches from mailcow. Lower = more frequent updates, higher load. Default: 60.',
-    fetch_count_postfix: 'Postfix logs to fetch per API request (page size for paginated fetching). The system paginates through all available logs until catching up. Default: 2000.',
-    fetch_count_rspamd: 'Rspamd logs to fetch per API request (page size for paginated fetching). The system paginates through all available logs until catching up. Default: 500.',
-    fetch_count_netfilter: 'Netfilter logs to fetch per request. Default: 500.',
-    fetch_max_pages: 'Maximum number of pages to fetch per cycle for Postfix/Rspamd. Safety limit to prevent infinite loops. Total logs per cycle = page size × max pages. Default: 50.',
-    retention_days: 'Days to keep logs in database. Older logs are automatically deleted. Recommended: 7 for most, 30 for compliance. Default: 7.',
-    max_correlation_age_minutes: 'Stop searching for correlations older than this (minutes).',
-    correlation_check_interval: 'Seconds between correlation completion checks. Default: 120.',
-    app_port: 'Application port (internal container port). Default: 8080.',
-    log_level: 'Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL. Default: WARNING.',
-    app_title: 'Application title (shown in browser tab).',
-    app_logo_url: 'Logo URL (optional; leave empty to use the default project icon).',
-    tz: "The app's time zone. Default: UTC.",
-    date_format: "Select your date format. Default: Browser.",
-    time_format: "Select your time format. Default: 24-hour.",
-    debug: 'Enable debug mode (shows detailed errors). Use only for development. Never enable in production. Default: false.',
-    max_search_results: 'Maximum records to return in search results. Default: 1000.',
-    csv_export_limit: 'CSV export row limit. Default: 10000.',
-    scheduler_workers: 'Thread pool size for blocking scheduler jobs (e.g. the DMARC & TLS IMAP import). Valid range: 1-64. Default: 4.',
-    blacklist_emails: 'Comma-separated email addresses to hide from logs (e.g. BCC archive, monitoring). These emails are NOT stored in the database.',
-    auth_enabled: 'Deprecated: use Basic auth enabled. When enabled, enables Basic Auth. Default: false.',
-    basic_auth_enabled: 'Enable Basic HTTP authentication. When enabled, ALL pages and API require login. Default: false.',
-    auth_username: 'Basic auth username. Default: admin.',
-    auth_password: 'Basic auth password (required if Basic auth enabled). Leave empty to disable. Use a strong password in production.',
-    oauth2_enabled: 'Enable OAuth2/OIDC authentication. Works with Mailcow, Keycloak, etc. Default: false.',
-    oauth2_provider_name: 'Display name for the OAuth2 provider (e.g. Mailcow, Keycloak).',
-    oauth2_issuer_url: 'OIDC Discovery: set issuer URL and endpoints are auto-discovered. Mailcow: https://mail.example.com. Keycloak: https://keycloak.example.com/realms/myrealm',
-    oauth2_authorization_url: 'Manual: OAuth2 authorization endpoint (if discovery not supported).',
-    oauth2_token_url: 'Manual: OAuth2 token endpoint.',
-    oauth2_userinfo_url: 'Manual: OAuth2 UserInfo endpoint.',
-    oauth2_client_id: 'OAuth2 Client ID from your provider.',
-    oauth2_client_secret: 'OAuth2 Client Secret from your provider.',
-    oauth2_redirect_uri: 'OAuth2 Redirect URI (callback). Must match the URI configured in your OAuth2 provider.',
-    oauth2_scopes: 'OAuth2 scopes to request. Default: openid profile email.',
-    oauth2_use_oidc_discovery: 'Enable OIDC discovery (uses .well-known/openid-configuration). Default: true.',
-    session_secret_key: 'Secret key for signing session cookies. REQUIRED if OAuth2 enabled. Generate: openssl rand -hex 32. Use a strong secret in production.',
-    session_expiry_hours: 'Session expiration in hours. Default: 24.',
-    session_max_entries: 'Maximum active login sessions per process. At capacity, new logins wait until a session expires or a user signs out. Existing sessions stay signed in. Default: 50.',
-    agent_access_enabled: 'Default: off.',
-    agent_access_url: 'The address agents use to reach this app, such as https://logs.example.com. Changing it disconnects every agent until you change it back. Default: empty.',
-    agent_access_max_days: 'The longest access you can give an agent, from 1 to 365 days. Applies to new access only. Default: 90.',
-    auth_max_failure_clients: 'Maximum client addresses tracked for failed Basic Auth attempts per process. At capacity, new addresses must wait before trying Basic Auth. Existing sessions remain usable. Default: 10000.',
-    smtp_enabled: 'Enable SMTP for sending notifications (alerts, weekly summary).',
-    smtp_host: 'SMTP server hostname.',
-    smtp_port: 'SMTP server port (587 for TLS, 465 for SSL, 25 for plain).',
-    smtp_use_tls: 'Use STARTTLS for SMTP. Recommended.',
-    smtp_use_ssl: 'Use implicit SSL for SMTP (usually port 465).',
-    smtp_verify_ssl: 'Check the SMTP server certificate before the password is sent, so nobody between this app and the server can read it. Off (default) does not check. Automatic checks host names such as smtp.example.com and skips localhost, IP addresses and container names. On always checks. Automatic or On is recommended; keep Off only for a server with a self-signed certificate.',
-    smtp_user: 'SMTP username (usually email address).',
-    smtp_password: 'SMTP password.',
-    smtp_from: 'From address for emails (defaults to SMTP user if not set).',
-    smtp_relay_mode: 'Relay mode: for local relay servers that do not require authentication. When enabled, username and password are not required.',
-    admin_email: 'Administrator email for system notifications. Separate several addresses with commas.',
-    blacklist_alert_email: 'Email for IP blacklist alerts (uses Admin email if not set). Separate several addresses with commas.',
-    dmarc_retention_days: 'How many days DMARC and TLS reports are kept. Default: 60.',
-    dmarc_manual_upload_enabled: 'Allow uploading DMARC and TLS reports by hand on the DMARC & TLS page. Default: true.',
-    dmarc_allow_report_delete: 'Allow deleting DMARC and TLS reports from the UI. Default: false.',
-    enable_weekly_summary: 'Enable weekly summary email report (sent to admin email). Default: true.',
-    dmarc_imap_enabled: 'Import DMARC and TLS reports automatically from an IMAP mailbox.',
-    dmarc_imap_host: 'IMAP server hostname (e.g. imap.gmail.com).',
-    dmarc_imap_port: 'IMAP server port (993 for SSL, 143 for non-SSL). Default: 993.',
-    dmarc_imap_use_ssl: 'Use SSL/TLS for IMAP connection. Default: true.',
-    dmarc_imap_verify_ssl: 'Check the IMAP server certificate before the password is sent, so nobody between this app and the server can read it. Off (default) does not check. Automatic checks host names such as imap.example.com and skips localhost, IP addresses and container names. On always checks. Automatic or On is recommended; keep Off only for a server with a self-signed certificate.',
-    dmarc_imap_user: 'IMAP username (email address).',
-    dmarc_imap_password: 'IMAP password.',
-    dmarc_imap_folder: 'IMAP folder to scan for DMARC and TLS reports. Default: INBOX.',
-    dmarc_imap_delete_after: 'Delete emails after successful processing. Default: true.',
-    dmarc_imap_interval: 'Interval between IMAP syncs in seconds. Default: 3600 (1 hour).',
-    dmarc_imap_run_on_startup: 'Run IMAP sync once on application startup. Default: true.',
-    dmarc_imap_batch_size: 'Number of emails to process per batch. Default: 10.',
-    dmarc_imap_scan_all_unseen: 'Scan all unread emails for DMARC/TLS-RPT attachments, not just those matching known subject patterns. Enable if you receive reports from providers that use non-English subjects. Only recommended for dedicated DMARC mailboxes.',
-    dmarc_error_email: 'Email for errors while importing DMARC and TLS reports (defaults to the Admin email if not set). Separate several addresses with commas.',
-    maxmind_account_id: 'MaxMind Account ID for GeoIP database downloads. Required to download GeoLite2 databases.',
-    maxmind_license_key: 'MaxMind License Key for GeoIP database downloads. Required to download GeoLite2 databases. Keep this secret.',
-    disabled_features: 'Disable features to hide their pages and stop their background jobs. Core features (Dashboard, Messages, Settings, Status) are always enabled.',
-    raw_logs_enabled: 'Collect the services ticked below for the Logs page. When off, the Logs page says collection is off and shows no logs. The services other pages read (listed under Services) are collected either way.',
-    raw_logs_fetch_interval: 'Seconds between raw log fetch cycles. Lower = more frequent updates. Default: 30.',
-    raw_logs_fetch_count: 'Number of log entries to fetch per service per cycle. Higher values catch more logs but increase API load. Default: 1000.',
-    raw_logs_retention_days: 'Days to keep raw logs in the database. Older logs are deleted once a day; Status > Jobs shows when. Default: 2.',
-    rate_limits_retention_days: 'Days to keep the senders that hit a rate limit, for the Rate Limits page. Never less than Raw Logs Retention Days. Default: 90.',
-    eas_devices_retention_days: 'Days to keep a device that stopped syncing before it is removed from the Devices page. 0 keeps every device. Default: 90.',
-    raw_logs_services: 'The services the Logs page shows. A service marked Always collected keeps coming in when switched off here, because another page reads it; the Logs page then just does not show it.',
-    rspamd_password: 'Rspamd UI/API password for reading Rspamd map data. Required to view and edit Rspamd maps.',
-    suppression_enabled: 'Off pauses automatic handling and block expiry. Manual changes still work.',
-    suppression_auto_detect: 'On when a choice below needs the mail logs. Set by those choices, not on its own.',
-    suppression_rspamd_sync: "Keeps the suppression list and this app's part of the Rspamd recipient denylist in step, both ways: changes on either side reach the other. Off, this app keeps no suppression list: turning it off deletes the list, turning it on loads this app's blocks back from Rspamd. Needs the Rspamd password and a read-write API key.",
-    suppression_whitelist_domains: 'No automatic blocks or queue deletion. Separate exact domains with commas; subdomains are not included.',
-    suppression_hard_bounce_action: 'What happens when the receiving server rejects a message permanently (5.x.x).',
-    suppression_soft_bounce_action: 'What happens when delivery fails for now (4.x.x) and the queue is not cleaned.',
-    suppression_soft_bounce_threshold: 'Failures before the address is blocked. Each failed retry counts, even for the same message.',
-    suppression_base_expiry_days: 'Repeated failures increase the block length.',
-    suppression_max_expiry_days: 'The longest a block grows with repeated failures.',
-    quarantine_rules_max_actions: 'Safety limit: maximum emails to release/delete per scheduler run. Prevents accidental mass-processing from overly broad rules. Default: 50.',
-    quarantine_rules_interval: 'Minutes between quarantine rule processing runs. Lower = faster response to new quarantine items, higher = less API load on mailcow. Default: 5.',
-    quarantine_rules_log_retention_days: 'Days to keep quarantine auto-rule action history. Older action logs are automatically cleaned up. Default: 30.',
-    queue_cleanup_enabled: 'Delete delayed mail after some time in the queue.',
-    queue_cleanup_block: 'Also block the recipients of the delayed mail deleted. Needs Sync with Rspamd.',
-    queue_cleanup_threshold_minutes: 'Minutes in the queue before delayed mail is deleted.'
+    smtp_port: i18n.t('587 for STARTTLS, 465 for implicit TLS, 25 for plain.'),
+    smtp_use_tls: i18n.t('Keep on unless you use implicit TLS or a trusted local relay.'),
+    smtp_use_ssl: i18n.t('Port 465 uses implicit TLS even if this is off.'),
+    smtp_verify_ssl: i18n.t('Use Off only for a trusted server with a self-signed certificate. Automatic skips localhost, IP addresses and container names.'),
+    smtp_from: i18n.t('Required when sending without authentication. Otherwise, leave empty to use the SMTP username.'),
+    smtp_relay_mode: i18n.t('Use only with a trusted relay. Requires a From address.'),
+
+    admin_email: i18n.t('Receives system alerts and summaries. Separate addresses with commas.'),
+    blacklist_alert_email: i18n.t('Leave empty to use Admin email. Separate addresses with commas.'),
+    enable_weekly_summary: i18n.t('Emails the weekly report to Admin email.'),
+    dns_change_alerts_enabled: i18n.t("Sends an alert when a domain's DNS records change."),
+
+    smtp_abuse_enabled: i18n.t('Needs a read-write API key.'),
+    smtp_abuse_threshold: i18n.t('Set this above your busiest normal sender.'),
+    smtp_abuse_revoke_app_passwords: i18n.t('Mail apps that use them lose access.'),
+    smtp_abuse_help_address: i18n.t('Leave empty to use Admin email.'),
+
+    anomaly_detection_enabled: i18n.t('Sends alerts without blocking mailboxes or banning IPs.'),
+    anomaly_check_interval: i18n.t('Each check examines this period of recent activity.'),
+
+    dmarc_retention_days: i18n.t('Older DMARC and TLS reports are deleted automatically.'),
+    dmarc_allow_report_delete: i18n.t('Lets users with write access delete DMARC and TLS reports.'),
+
+    dmarc_imap_port: i18n.t('Use 993 for SSL/TLS. Port 143 sends the connection unencrypted and requires Use TLS to be off.'),
+    dmarc_imap_use_ssl: i18n.t('Without TLS, the IMAP password is sent unencrypted.'),
+    dmarc_imap_verify_ssl: i18n.t('Use Off only for a trusted server with a self-signed certificate. Automatic skips localhost, IP addresses and container names.'),
+    dmarc_imap_delete_after: i18n.t('Permanently deletes imported emails from the mailbox.'),
+    dmarc_imap_scan_all_unseen: i18n.t('Use a dedicated report mailbox. Emails without reports are marked as read, so other users could lose track of unread mail.'),
+    dmarc_error_email: i18n.t('Leave empty to use Admin email. Separate addresses with commas.'),
+
+    raw_logs_retention_days: i18n.t('Older service logs are deleted daily.'),
+    rate_limits_retention_days: i18n.t('Cannot be shorter than service log retention.'),
+    eas_devices_retention_days: i18n.t('Set to 0 to keep inactive devices indefinitely.'),
+    raw_logs_services: i18n.t('Turning a service off hides it from Logs. Services marked Always collected are still collected for other pages.'),
+
+    suppression_enabled: i18n.t('Turning this off stops automatic blocks, mail deletion, and the removal of blocks when their time is up.'),
+    suppression_rspamd_sync: i18n.t('Syncs blocked addresses with Rspamd, which rejects new mail to them. Turning this off keeps the list, but changes to it no longer reach Rspamd.'),
+    suppression_whitelist_domains: i18n.t('For example, example.com. Separate domains with commas.'),
+    suppression_hard_bounce_excluded_codes: i18n.t('Codes such as 5.1.1 explain why mail failed. For these failures, the app takes no action: it does not block addresses, count failures, or delete waiting mail.'),
+    suppression_soft_bounce_excluded_codes: i18n.t('Codes such as 4.2.2 explain why mail failed. For these failures, the app takes no action: it does not block addresses, count failures, or delete waiting mail.'),
+    suppression_hard_bounce_standard_codes: i18n.t('The app ignores problems on the list below, such as full mailboxes and sending limits.'),
+    suppression_soft_bounce_standard_codes: i18n.t('The app ignores problems on the list below, such as full mailboxes and sending limits.'),
+    suppression_soft_bounce_threshold: i18n.t('Each failed try counts, even for the same message.'),
+    suppression_base_expiry_days: i18n.t('More failures can make a block last longer.'),
+    suppression_max_expiry_days: i18n.t('Keep this at least as high as Days per failure. Lowering it does not shorten blocks already set.'),
+    queue_cleanup_block: i18n.t('Requires Sync with Rspamd.'),
+    quarantine_rules_max_actions: i18n.t('Requires a read-write API key.'),
+    quarantine_rules_log_retention_days: i18n.t('Older action history is deleted automatically.'),
 };
 
-// Settings with a few short choices, shown as a segmented control (.ui-seg, as on the Security page).
-// A hidden input holds the value, so the form saves it like any other field
+var SETTINGS_FIELD_HELP = {
+    mailcow_api_key: [
+        i18n.t('Create the key in mailcow > System > Configuration > Access > Administrators > API.'),
+        i18n.t('The key must be active, and its allowed IPs must include the address this app connects from.'),
+    ],
+    mailcow_api_key_rw: [
+        i18n.t('Used for quarantine, queue, Fail2Ban, rate limits and Rspamd maps.'),
+        i18n.t('Create a separate key with write access in mailcow > System > Configuration > Access > Administrators > API.'),
+        i18n.t('The key must be active, and its allowed IPs must include the address this app connects from.'),
+    ],
+    rspamd_url: [
+        i18n.t('Empty uses the mailcow URL with /rspamd. This works for most setups, even when this app runs on another server.'),
+        i18n.t('Set it only if the path through mailcow fails, for example with a 302 from a reverse proxy, and this app can reach Rspamd directly.'),
+        i18n.t('On the same Docker network as mailcow: http://rspamd-mailcow:11334'),
+    ],
+
+    fetch_interval: i18n.t('Fetches Postfix, Rspamd and Netfilter logs for Messages, Message linking and Security. Lower values update these pages more often but add load on mailcow.'),
+    fetch_count_postfix: i18n.t('The size of one page of logs. The app keeps fetching pages until it catches up.'),
+    fetch_count_rspamd: i18n.t('The size of one page of logs. The app keeps fetching pages until it catches up.'),
+    fetch_max_pages: i18n.t('A safety limit for Postfix and Rspamd. The most logs in one fetch is the logs per request multiplied by this number.'),
+    max_correlation_age_minutes: i18n.t('The app tries to link Postfix and Rspamd logs from the same message until this much time has passed since it first started tracking the message.'),
+    retention_days: i18n.t('Recommended: 7 for most setups, 30 for compliance.'),
+    blacklist_emails: i18n.t('Mail to or from these addresses is not stored or shown in Messages. Useful for a BCC archive, for example.'),
+
+    scheduler_workers: [
+        i18n.t('Sets how many background jobs can run at the same time, from 1 to 64.'),
+        i18n.t('Most background jobs share this limit, including log storage, Message linking, blocklist checks and report imports. With fewer workers, a slow report import can delay other jobs.'),
+    ],
+
+    blacklist_dns_servers: i18n.t('Spamhaus rejects queries from public resolvers such as Google, Cloudflare and Quad9. Separate resolvers with commas. Leave empty to use the container resolver.'),
+    blacklist_source_transports: i18n.t('Checks the public IPs of active mailcow transports. Each next hop is resolved to all its public IPv4 addresses, so relay pools with several addresses are covered.'),
+    blacklist_source_relayhosts: i18n.t('Checks the public IPs of active mailcow relayhosts (sender-dependent transports).'),
+    blacklist_source_manual_hosts: i18n.t('Accepts IP addresses and hostnames. A hostname covers its public IPv4 addresses, so enter IPv6 addresses directly. These are checked in addition to the sources above and can be hosts unrelated to this server.'),
+
+    domain_spf_source_transports: i18n.t("Checks the public IPs of active mailcow transports against each domain's SPF record. Turn on when mail leaves through transports whose IPs must be in your SPF records."),
+    domain_spf_source_relayhosts: i18n.t("Checks the public IPs of active mailcow relayhosts against each domain's SPF record."),
+    domain_spf_source_manual_hosts: i18n.t('Accepts IP addresses and hostnames. A hostname covers its public IPv4 addresses, so enter IPv6 addresses directly. Do not add addresses that never send mail, such as an inbound-only MX.'),
+    domain_spf_source_dmarc_history: [
+        i18n.t('Uses IPs with a passing SPF result in the last 30 days of DMARC reports for each domain.'),
+        i18n.t("With relaxed SPF alignment, an IP sending from a subdomain of an email service can pass without being in the domain's own SPF record. It then shows as a false warning."),
+    ],
+
+    auth_max_failure_clients: [
+        i18n.t('The app keeps a count of failed sign-ins for each IP address to slow down password guessing. IPv6 addresses in the same /64 network share one count.'),
+        i18n.t('When the table is full, the address whose last failed sign-in is oldest is removed to make room. A full table does not stop new addresses from signing in.'),
+        i18n.t('A larger limit makes it harder for an attacker using many addresses to push earlier counts out of the table. Tracking 10,000 addresses uses roughly 10 MB of memory.'),
+    ],
+    oauth2_enabled: i18n.t('Works with mailcow, Keycloak, Authentik and other OAuth2 or OIDC providers.'),
+    oauth2_issuer_url: [
+        i18n.t('The endpoints are discovered from this address.'),
+        i18n.t('mailcow: https://mail.example.com'),
+        i18n.t('Keycloak: https://keycloak.example.com/realms/myrealm'),
+    ],
+    session_secret_key: [
+        i18n.t('Signs the cookies used to stay signed in and verifies OAuth2 sign-ins returning from the provider. It is used for Basic Auth as well as OAuth2.'),
+        i18n.t('Use Generate to fill in a random key, then save. If left empty, the app creates a temporary key when it starts.'),
+    ],
+    session_expiry_hours: [
+        i18n.t('Activity does not restart this time limit. The app warns users five minutes before it ends.'),
+        i18n.t('A session cannot last longer than the limit in effect when the user signed in. To use a longer limit, the user must sign in again.'),
+        i18n.t('Sign-out after inactivity is controlled separately by the inactivity settings.'),
+    ],
+    session_idle_enabled: i18n.t('Typing, clicking, scrolling with the wheel and touching count as activity. Pages that refresh by themselves do not. A minute before sign-out, the page asks whether you are still there.'),
+    session_max_entries: i18n.t('Counts active sessions per process. New sign-ins wait until a session expires or a user signs out. Existing sessions stay signed in.'),
+
+    agent_access_url: i18n.t('The HTTPS address agents use to reach this app, without a path, such as https://logs.example.com.'),
+
+    smtp_verify_ssl: [
+        i18n.t('Checks the server certificate before the password is sent, so nobody in between can read it.'),
+        i18n.t('Off: no check. Use only for a server with a self-signed certificate.'),
+        i18n.t('Automatic: checks host names such as smtp.example.com. Skips localhost, IP addresses and container names.'),
+        i18n.t('On: always checks.'),
+    ],
+
+    dns_change_alerts_enabled: [
+        i18n.t('Covers SPF, DKIM, DMARC, TLSA, MTA-STS and TLS-RPT records, DNSSEC that stops validating, and a TLSA record that no longer matches the mail server certificate.'),
+        i18n.t('The alert names the domain and shows the old and new value. A failed DNS lookup never counts as a change.'),
+    ],
+
+    smtp_abuse_enabled: i18n.t('Disables sending for a mailbox that goes over the limit. The mailbox can still receive mail. If SMTP is set up, the owner gets an email.'),
+    smtp_abuse_threshold: i18n.t('The most messages one mailbox may send in the period below. Above this, sending is disabled for that mailbox.'),
+    smtp_abuse_revoke_app_passwords: i18n.t('Recommended. A compromised mailbox usually sends through an app password, so deleting them cuts off the attacker.'),
+    smtp_abuse_unblock_grace_minutes: i18n.t('After you re-enable a mailbox, it is not blocked again for this long. Without this pause it would be blocked again within a minute, because its old messages are still being counted.'),
+    smtp_abuse_help_address: i18n.t('Shown in the email that tells the mailbox owner that sending was paused.'),
+
+    anomaly_volume_multiplier: i18n.t('How far above its usual rate a mailbox must send before an alert. For example, 5 means five times its usual rate.'),
+    anomaly_volume_min_messages: i18n.t('A mailbox must send at least this many messages in the check period before a spike can alert. This avoids alerts on tiny numbers, such as 2 messages instead of the usual 0.'),
+    anomaly_auth_failure_threshold: i18n.t('Alerts when one username collects this many failed logins in the check period, which usually means password guessing.'),
+    anomaly_alert_cooldown_hours: i18n.t('After an alert, the same alert for the same mailbox or username stays quiet for this long. This prevents a flood of alerts during one incident.'),
+
+    dmarc_insights_pass_threshold: i18n.t('A stricter policy can be suggested at or above this rate. A higher rate gives more cautious advice.'),
+
+    dmarc_imap_enabled: i18n.t('Connects to the IMAP mailbox below on a schedule and imports the DMARC and TLS reports it finds. Use a mailbox that receives reports sent to the rua= addresses in your DMARC and TLS-RPT records.'),
+    dmarc_imap_port: i18n.t('SSL/TLS protects the connection from the start. STARTTLS, which upgrades an unencrypted connection to TLS, is not supported.'),
+    dmarc_imap_verify_ssl: [
+        i18n.t('Checks the server certificate before the password is sent, so nobody in between can read it.'),
+        i18n.t('Off: no check. Use only for a server with a self-signed certificate.'),
+        i18n.t('Automatic: checks host names such as imap.example.com. Skips localhost, IP addresses and container names.'),
+        i18n.t('On: always checks.'),
+    ],
+    dmarc_imap_folder: i18n.t('Choose one or more folders. Turn on With subfolders for a folder to import reports from that folder and all its subfolders, including any created later.'),
+    dmarc_imap_delete_after: i18n.t('If the server cannot remove single emails, they are marked as deleted and left for your mail client to remove.'),
+    dmarc_imap_scan_all_unseen: [
+        i18n.t('Normally, the app checks only unread emails whose subjects look like DMARC or TLS reports. Turn this on to check every unread email in the chosen folders and any subfolders included with With subfolders.'),
+        i18n.t('Useful when reports arrive with subjects in other languages. Emails without reports are never deleted.'),
+    ],
+
+    raw_logs_enabled: [
+        i18n.t('Collects raw logs from the mailcow services selected below for the Logs page.'),
+        i18n.t('Dovecot logs are also collected for message details and Security. Ratelimited logs are collected while Rate Limits is enabled, and SOGo logs while Devices is enabled. These pages keep the logs they need when collection for the Logs page is off.'),
+    ],
+    raw_logs_fetch_interval: i18n.t('Fetches raw logs from the services selected for the Logs page, plus any service logs needed by other pages. This schedule still applies to those services when collection for the Logs page is off.'),
+    raw_logs_fetch_count: i18n.t('Higher values catch more logs but add load on mailcow.'),
+    rate_limits_retention_days: i18n.t('Keeps the senders that hit a rate limit, for the Rate Limits page.'),
+
+    suppression_hard_bounce_action: [
+        i18n.t('If you choose deletion, the app deletes other mail to the failed address that is still waiting to be sent.'),
+        i18n.t('The app deletes a message only if every address it goes to failed permanently in the same check. A message that also goes to any other address stays.'),
+        i18n.t('Mail also stays if an address is protected or the app ignores its failure. When the action includes blocking, each address must already be blocked in the app.'),
+        i18n.t('Deleting mail does not tell the person who sent it.'),
+    ],
+    suppression_soft_bounce_action: [
+        i18n.t('For deletion, the minutes count from when mail first arrived to be sent. This includes time before the first failed try.'),
+        i18n.t('The app checks every 5 minutes. Mail is not always deleted at the exact minute you set.'),
+        i18n.t('Mail stays if an address is protected or the app ignores the failure. When the action includes blocking, all addresses must already be blocked in the app.'),
+        i18n.t('Deleting mail does not tell the person who sent it.'),
+    ],
+    suppression_rspamd_sync: [
+        i18n.t('The list of blocked addresses is on Outbound > Suppressions.'),
+        i18n.t('The app sends changes to Rspamd and reads changes made there. It only syncs blocks in this app\'s part of the Rspamd list.'),
+        i18n.t('The app checks Rspamd every 10 minutes. Changes made in the app are sent as soon as possible.'),
+        i18n.t('Turning sync off keeps the list, but it cannot be changed until sync is on again.'),
+        i18n.t('When you save, you can also remove this app\'s blocks from Rspamd if the app can reach and change them. Blocks kept in Rspamd can still reject new mail.'),
+        i18n.t('Turning sync on again sends the list to Rspamd and reads the changes made there meanwhile.'),
+        i18n.t('Reading blocks needs the Rspamd password. Sending changes also needs a read-write API key.'),
+    ],
+    suppression_enabled: [
+        i18n.t('The app checks for failed mail every 5 minutes. It checks whether blocks have ended every hour.'),
+        i18n.t('Turning this off keeps blocks already set.'),
+        i18n.t('Blocks stay in Rspamd while this is off. Remove them by hand, or turn this on again to let blocks end.'),
+        i18n.t('Sync with Rspamd has its own switch. With sync on, you can still add or remove blocks by hand.'),
+    ],
+    suppression_hard_bounce_standard_codes: [
+        i18n.t('This switch makes the app ignore failures listed under View common mail problems.'),
+        i18n.t('Some codes cover a whole group of failures. In 5.7.x, x means any number.'),
+        i18n.t('Turning this off lets the app follow your chosen action for these failures. The app still ignores failures with codes you added yourself.'),
+    ],
+    suppression_soft_bounce_standard_codes: [
+        i18n.t('This switch makes the app ignore failures listed under View common mail problems.'),
+        i18n.t('Some codes cover a whole group of failures. In 4.4.x, x means any number.'),
+        i18n.t('Turning this off lets the app follow your chosen action for these failures. The app still ignores failures with codes you added yourself.'),
+    ],
+    suppression_base_expiry_days: [
+        i18n.t('When the app first saves an address, it uses this many days.'),
+        i18n.t('Each later failure can make the block last longer. The app multiplies Days per failure by the number of failures, up to Longest block.'),
+        i18n.t('Permanent and temporary failures count together. A block can already be longer when it starts after several temporary failures.'),
+        i18n.t('More failures never make a block end sooner. Blocks set by hand and blocks loaded from Rspamd keep their own end dates.'),
+    ],
+    suppression_max_expiry_days: [
+        i18n.t('Limits each block length calculated from Days per failure and the number of failures.'),
+        i18n.t('Lowering this does not shorten blocks already set.'),
+    ],
+    suppression_whitelist_domains: [
+        i18n.t('The app does not automatically block mail to these domains or delete mail waiting to be sent to them.'),
+        i18n.t('If a message also goes to one of these domains, the whole message stays.'),
+        i18n.t('Enter example.com to protect that domain. Mail to sub.example.com is not covered.'),
+        i18n.t('The app always ignores domains hosted on this server, including alias domains. This setting does not remove existing blocks or stop you from adding blocks by hand.'),
+    ],
+    quarantine_rules_max_actions: i18n.t('The most messages Auto-Rules can release or delete in one run. This prevents mass processing from a rule that is too broad.'),
+    quarantine_rules_interval: i18n.t('Lower values react faster to new quarantine items. Higher values add less load on mailcow.'),
+};
+
 const SETTINGS_SEGMENTED_OPTIONS = {
-    smtp_verify_ssl: [['false', 'Off'], ['auto', 'Automatic'], ['true', 'On']],
-    dmarc_imap_verify_ssl: [['false', 'Off'], ['auto', 'Automatic'], ['true', 'On']]
+    smtp_verify_ssl: [['false', i18n.t('Off')], ['auto', i18n.t('Automatic')], ['true', i18n.t('On')]],
+    dmarc_imap_verify_ssl: [['false', i18n.t('Off')], ['auto', i18n.t('Automatic')], ['true', i18n.t('On')]]
 };
 
 function settingsPickSegment(btn) {
@@ -339,39 +662,28 @@ function settingsPickSegment(btn) {
     field.form && field.form.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-// Outbound: one choice per kind of delivery failure. The stored
-// settings and their ENV variables stay as they are: the radios only set the
-// hidden fields that the form saves. A temporary failure has three stored
-// settings behind its one choice: queue cleanup on (blocking its recipients
-// or not), or else the action. Reading the mail logs (suppression_auto_detect)
-// has no switch of its own: it is on exactly when a choice needs it, and a
-// choice that has no effect without it shows as what really happens.
-// A block reaches Rspamd only through Sync with Rspamd: while it is off, the
-// options that block are not available, and the one picked shows as its twin
-// that does not block, which is what the jobs do then.
 const SETTINGS_SOFT_BOUNCE_QUEUE = { value: 'queue', needs: 'rw sync',
-    label: 'Delete after {minutes} minutes in the queue and block the recipients', hint: 'Checked every 5 minutes.' };
+    label: i18n.t('Delete mail still waiting to be sent after {minutes} minutes. Block new mail to those addresses.'), hint: i18n.t('Checks run every 5 minutes.') };
 const SETTINGS_SOFT_BOUNCE_QUEUE_DELETE = { value: 'queue_delete', needs: 'rw',
-    label: 'Delete after {minutes} minutes in the queue', hint: 'Does not block the recipients. Checked every 5 minutes.' };
+    label: i18n.t('Delete mail still waiting to be sent after {minutes} minutes.'), hint: i18n.t('New mail to these addresses is still allowed.') };
 const SETTINGS_CHOICE_NOTES = {
-    rw: 'Add a read-write API key in Settings > mailcow. Nothing happens without it.',
-    'rw-queue': 'Add a read-write API key in Settings > mailcow to delete queued mail.'
+    rw: i18n.t('Add a read-write API key in Settings > mailcow > Connection to use this choice.'),
+    'rw-queue': i18n.t('To delete waiting mail, add a read-write API key in Settings > mailcow > Connection.')
 };
 const SETTINGS_LOG_CHOICES = { hard: ['suppress', 'delete'], soft: ['count', 'suppress'] };
-// What a choice that blocks does while Sync with Rspamd is off
 const SETTINGS_SYNC_TWINS = { hard: { suppress: 'delete' }, soft: { queue: 'queue_delete', count: 'ignore', suppress: 'ignore' } };
-// Settings that do nothing while another switch is off: shown greyed out and
-// unclickable until it is on. Groups say it with needs:, single fields here.
-const SETTINGS_FIELD_NEEDS = {};
+const SETTINGS_FIELD_NEEDS = {
+    session_idle_timeout_minutes: 'session_idle_enabled',
+    oauth2_provider_name: 'oauth2_enabled',
+    oauth2_trust_unverified_email: 'oauth2_enabled'
+};
 
 function settingsShowNeeds(root) {
     Object.entries(SETTINGS_FIELD_NEEDS).forEach(([key, parent]) => {
         const row = root.querySelector('#edit-' + key)?.closest('.ui-set-field, .ui-set-bool, .ui-set-wide');
         if (row) row.dataset.needs = parent;
     });
-    // A choice's options say what they need on their own (settingsApplySync)
     root.querySelectorAll('[data-needs]:not(.ui-set-choice-opt)').forEach(el => {
-        // Every switch named must be on
         const parents = el.dataset.needs.split(' ').map(id => root.querySelector('#edit-' + id)).filter(Boolean);
         const off = parents.some(parent => !parent.checked);
         el.inert = off;
@@ -390,12 +702,10 @@ function settingsBounceChoice(kind, config, lockedKeys, defaults) {
     const queueOn = soft && config.queue_cleanup_enabled === true;
     const blockOn = config.queue_cleanup_block !== false;
     const needsLogs = value => SETTINGS_LOG_CHOICES[kind].includes(value);
-    // What happens today: an action that needs the logs does nothing while they are not read
     const picked = queueOn ? (blockOn ? 'queue' : 'queue_delete') : needsLogs(action) && !logsOn ? 'ignore' : action;
     const options = soft ? [SETTINGS_SOFT_BOUNCE_QUEUE, SETTINGS_SOFT_BOUNCE_QUEUE_DELETE, ...SETTINGS_FIELD_OPTIONS[actionKey]]
         : SETTINGS_FIELD_OPTIONS[actionKey];
     const isQueue = value => value === 'queue' || value === 'queue_delete';
-    // A value set by ENV rules out the options that would change it; the rest stay open
     const open = value => (soft
         ? (!locked('queue_cleanup_enabled') || isQueue(value) === queueOn)
             && (!isQueue(value) || !locked('queue_cleanup_block') || (value === 'queue') === blockOn)
@@ -404,7 +714,6 @@ function settingsBounceChoice(kind, config, lockedKeys, defaults) {
         && !(locked('suppression_auto_detect') && !logsOn && needsLogs(value));
     const number = key => '<input type="number" min="1" class="ui-input ui-set-choice-num" id="edit-' + key + '" name="' + key + '" value="' +
         escapeHtml(String(config[key] ?? '')) + '" aria-label="' + escapeHtml(settingsFieldLabel(key)) + '"' + (locked(key) ? ' disabled' : '') + '>';
-    // The minutes show in both queue options; the one stored field is hidden below them
     const minutes = '<input type="number" min="1" class="ui-input ui-set-choice-num" data-mirror="queue_cleanup_threshold_minutes" value="' +
         escapeHtml(String(config.queue_cleanup_threshold_minutes ?? '')) + '" aria-label="' + escapeHtml(settingsFieldLabel('queue_cleanup_threshold_minutes')) + '"' +
         (locked('queue_cleanup_threshold_minutes') ? ' disabled' : '') + ' oninput="settingsMirror(this)">';
@@ -419,7 +728,7 @@ function settingsBounceChoice(kind, config, lockedKeys, defaults) {
             '<input type="radio" id="' + id + '" name="' + group + '" value="' + escapeHtml(o.value) + '" data-choice' +
             (o.value === picked ? ' checked' : '') + (open(o.value) ? '' : ' disabled data-locked="1"') + ' onchange="settingsPickBounce(this)">' +
             '<div class="ui-set-choice-text"><div>' + text + '</div>' + (o.hint ? '<small class="ui-set-desc">' + escapeHtml(o.hint) + '</small>' : '') +
-            ((o.needs || '').split(' ').includes('sync') ? '<small class="ui-set-desc" data-sync-need hidden>Needs Sync with Rspamd.</small>' : '') +
+            ((o.needs || '').split(' ').includes('sync') ? '<small class="ui-set-desc" data-sync-need hidden>' + i18n.th('Turn on Sync with Rspamd to block new mail.') + '</small>' : '') +
             '<small class="ui-set-choice-note" data-note hidden></small></div></div>';
     }).join('');
     const checkbox = (key, on) => '<input type="checkbox" hidden id="edit-' + key + '" name="' + key + '"' + (on ? ' checked' : '') + (locked(key) ? ' disabled' : '') + '>';
@@ -429,24 +738,23 @@ function settingsBounceChoice(kind, config, lockedKeys, defaults) {
           escapeHtml(String(config.queue_cleanup_threshold_minutes ?? '')) + '"' + (locked('queue_cleanup_threshold_minutes') ? ' disabled' : '') + '>'
         : checkbox('suppression_auto_detect', logsOn);
     const lockedNames = keys.concat(soft ? ['suppression_auto_detect'] : []).filter(locked).map(key => key.toUpperCase());
-    // The defaults Reset returns to: every key of the choice that is not set by ENV
     const resetTo = Object.fromEntries(keys.filter(key => !locked(key) && defaults[key] !== undefined).map(key => [key, defaults[key]]));
     const differs = key => typeof resetTo[key] === 'boolean' ? config[key] !== resetTo[key]
         : typeof resetTo[key] === 'number' ? Number(config[key]) !== resetTo[key] : String(config[key] ?? '') !== String(resetTo[key] ?? '');
     const changed = Object.keys(resetTo).some(differs);
     return '<div class="ui-set-field ui-set-wide ui-set-choice' + (changed ? ' is-changed' : '') + '" data-choice="' + kind + '" data-rw="' +
             (config.mailcow_api_key_rw ? '1' : '0') + '" data-defaults="' + escapeHtml(JSON.stringify(resetTo)) + '" data-loaded="' + escapeHtml(picked) + '">' +
-        '<div class="ui-set-choice-head"><span class="ui-label" id="label-' + group + '">What should happen?</span>' +
-            (lockedNames.length ? '<span class="ui-set-pill" title="Set by an environment variable, change it there">' + SETTINGS_LOCK_ICON + ' Set by ENV: ' + escapeHtml(lockedNames.join(', ')) + '</span>' : '') +
-            '<span class="ui-set-pill is-changed" title="Differs from the default"' + (changed ? '' : ' hidden') + '>Changed</span></div>' +
+        '<div class="ui-set-choice-head"><span class="ui-label" id="label-' + group + '">' + i18n.th('Action') + '</span>' +
+            (SETTINGS_FIELD_HELP[actionKey] ? uiHelp(soft ? i18n.t('Temporary delivery failure action') : i18n.t('Permanent delivery failure action'), SETTINGS_FIELD_HELP[actionKey]) : '') +
+            (lockedNames.length ? '<span class="ui-set-pill" title="' + i18n.th('Set by an environment variable, change it there') + '">' + SETTINGS_LOCK_ICON + ' ' + i18n.th('Set by ENV: {0}', lockedNames.join(', ')) + '</span>' : '') +
+            '<span class="ui-set-pill is-changed" title="' + i18n.th('Differs from the default') + '"' + (changed ? '' : ' hidden') + '>' + i18n.th('Changed') + '</span></div>' +
         '<small class="ui-set-choice-note" data-sync-changed hidden></small>' +
         '<div class="ui-set-choice-list" role="radiogroup" aria-labelledby="label-' + group + '">' + rows + '</div>' +
         carriers + '<input type="hidden" id="edit-' + actionKey + '" name="' + actionKey + '" value="' + escapeHtml(action) + '" data-saved="' + escapeHtml(action) + '"' + (locked(actionKey) ? ' disabled' : '') + '>' +
-        (Object.keys(resetTo).length ? '<button type="button" class="ui-set-clear is-reset" onclick="settingsResetChoice(this)"' + (changed ? '' : ' hidden') + '>↺ Reset to default</button>' : '') +
+        (Object.keys(resetTo).length ? '<button type="button" class="ui-set-clear is-reset" onclick="settingsResetChoice(this)"' + (changed ? '' : ' hidden') + '>' + i18n.th('Reset to default') + '</button>' : '') +
         '</div>';
 }
 
-// The minutes typed in either queue option: the stored field and the other option follow
 function settingsMirror(input) {
     const key = input.dataset.mirror;
     const field = document.getElementById('edit-' + key);
@@ -454,7 +762,6 @@ function settingsMirror(input) {
     document.querySelectorAll('[data-mirror="' + key + '"]').forEach(other => { if (other !== input) other.value = input.value; });
 }
 
-// The minutes shown from the stored field (after Reset or a restore)
 function settingsShowMirrors() {
     document.querySelectorAll('[data-mirror]').forEach(input => {
         const field = document.getElementById('edit-' + input.dataset.mirror);
@@ -462,9 +769,6 @@ function settingsShowMirrors() {
     });
 }
 
-// The stored settings from the picked options of both choices. While the logs
-// are not read the actions do nothing, so they stay as saved: going back to
-// what the page loaded with leaves nothing to save
 function settingsSyncBounce() {
     const picked = kind => { const r = document.querySelector('input[name="choice-' + kind + '"]:checked'); return r ? r.value : ''; };
     const field = key => document.getElementById('edit-' + key);
@@ -484,7 +788,6 @@ function settingsSyncBounce() {
     settingsShowEffective();
 }
 
-// Reading the logs: on exactly when a picked option needs it (unless ENV sets it)
 function settingsSyncLogs() {
     const picked = kind => { const r = document.querySelector('input[name="choice-' + kind + '"]:checked'); return r ? r.value : ''; };
     const logs = SETTINGS_LOG_CHOICES.hard.includes(picked('hard')) || SETTINGS_LOG_CHOICES.soft.includes(picked('soft'));
@@ -493,9 +796,6 @@ function settingsSyncLogs() {
     return logs;
 }
 
-// Each choice shows what will really happen with the stored values: a value
-// set by ENV can make one choice act once the other turns reading the logs
-// on, and with Sync with Rspamd off a choice that blocks acts as its twin
 function settingsShowEffective() {
     const field = key => document.getElementById('edit-' + key);
     const logsField = field('suppression_auto_detect');
@@ -516,9 +816,6 @@ function settingsShowEffective() {
     if (softField) show('soft', queue && queue.checked ? effective('soft', block && !block.checked ? 'queue_delete' : 'queue') : effective('soft', softField.value));
 }
 
-// Sync with Rspamd turned off on the page: the options that block are not
-// available, and a picked one moves to its twin, saying so. Turned on again
-// before saving, the choices come back as they were.
 let settingsSyncSnapshot = null;
 const SETTINGS_SYNC_CARRIERS = ['suppression_hard_bounce_action', 'suppression_soft_bounce_action', 'queue_cleanup_enabled', 'queue_cleanup_block', 'suppression_auto_detect'];
 
@@ -526,7 +823,6 @@ function settingsApplySync(toggled) {
     const sync = document.getElementById('edit-suppression_rspamd_sync');
     if (!sync || !document.querySelector('.ui-set-choice')) return;
     const on = sync.checked;
-    // A page drawn again (after saving, or Reset) starts from what it shows
     if (!toggled) settingsSyncSnapshot = null;
     const field = key => document.getElementById('edit-' + key);
     const picked = kind => { const r = document.querySelector('input[name="choice-' + kind + '"]:checked'); return r ? r.value : ''; };
@@ -558,12 +854,11 @@ function settingsApplySync(toggled) {
         if (need) need.hidden = on;
     });
     settingsShowEffective();
-    // Each choice says what it changed to while the sync is off
     const minutes = (field('queue_cleanup_threshold_minutes') || {}).value || '';
     const notes = {
-        delete: 'Changed to "Delete its queued mail": Sync with Rspamd is off.',
-        queue_delete: `Changed to "Delete after ${minutes} minutes in the queue": Sync with Rspamd is off.`,
-        ignore: 'Changed to "Do nothing; keep retrying": Sync with Rspamd is off.'
+        delete: i18n.t('Sync with Rspamd is off. The choice changed to deleting waiting mail without blocking new mail.'),
+        queue_delete: i18n.t('Sync with Rspamd is off. The choice changed to deleting mail after {0} minutes without blocking new mail.', minutes),
+        ignore: i18n.t('Sync with Rspamd is off. The mail server keeps trying without blocking new mail.')
     };
     document.querySelectorAll('.ui-set-choice').forEach(box => {
         const kind = box.dataset.choice;
@@ -585,7 +880,6 @@ function settingsPickBounce(radio) {
     document.querySelectorAll('.ui-set-choice').forEach(settingsShowChoice);
 }
 
-// The whole card picks its option. The radio, its labels and the number field handle their own clicks
 function settingsPickCard(event, card) {
     if (event.target.closest('input, label')) return;
     const radio = card.querySelector('input[type="radio"]');
@@ -595,8 +889,6 @@ function settingsPickCard(event, card) {
     radio.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-// The picked option stands out and says what it still needs to work, and the
-// choice is marked Changed, with Reset, while any of its settings is not the default
 function settingsShowChoice(box) {
     const rw = box.dataset.rw === '1';
     box.querySelectorAll('.ui-set-choice-opt').forEach(opt => {
@@ -627,8 +919,6 @@ function settingsResetChoice(btn) {
         if (el.type === 'checkbox') el.checked = value === true;
         else el.value = String(value);
     });
-    // The choices show the defaults; reading the logs follows them. The actions
-    // keep their defaults: settingsSyncBounce would put a saved action back
     settingsShowMirrors();
     settingsShowEffective();
     settingsSyncLogs();
@@ -637,28 +927,300 @@ function settingsResetChoice(btn) {
     if (form) form.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-// ── The app's blocks in Rspamd when the sync goes off or on ──
-// The list is synced with Rspamd while Suppressions and "Sync with Rspamd" are
-// on. When the sync stops, or Suppressions is turned off with its list, the
-// user says what happens to the blocks already in Rspamd; when it starts
-// again, what is written there.
+const SETTINGS_CODE_KEYS = { hard: 'suppression_hard_bounce_excluded_codes', soft: 'suppression_soft_bounce_excluded_codes' };
+const SETTINGS_STATUS_CODES = [
+    ['0.0', i18n.t('Unspecified failure')],
+    ['1.0', i18n.t('Other email address problem')], ['1.1', i18n.t('Delivery address not accepted')], ['1.2', i18n.t('Delivery domain not accepted')],
+    ['1.3', i18n.t('Delivery address written in the wrong format')], ['1.4', i18n.t('Delivery address matches more than one mailbox')],
+    ['1.6', i18n.t('Mailbox moved without a forwarding address')], ['1.7', i18n.t('Sender address written in the wrong format')],
+    ['1.8', i18n.t('Sender domain not accepted')], ['1.9', i18n.t('Message relayed to a non-compliant mail server')], ['1.10', i18n.t('Delivery domain says it does not accept mail (null MX)')],
+    ['2.0', i18n.t('Other mailbox problem')], ['2.1', i18n.t('Mailbox disabled')], ['2.2', i18n.t('Mailbox full')],
+    ['2.3', i18n.t('Message exceeds the mailbox size limit')], ['2.4', i18n.t('Mailing list expansion problem')],
+    ['3.0', i18n.t('Other mail server problem')], ['3.1', i18n.t('Mail server storage full')], ['3.2', i18n.t('Mail server not accepting messages')],
+    ['3.3', i18n.t('Mail server does not support the requested features')], ['3.4', i18n.t('Message too large for the mail server')], ['3.5', i18n.t('Mail server settings are wrong')],
+    ['4.0', i18n.t('Other connection or delivery path problem')], ['4.1', i18n.t('No response from the receiving server')], ['4.2', i18n.t('Connection failed during delivery')],
+    ['4.3', i18n.t('Directory server failure')], ['4.4', i18n.t('Cannot find a path to deliver mail')], ['4.5', i18n.t('Mail servers too busy')], ['4.6', i18n.t('Mail keeps passing between the same servers')],
+    ['4.7', i18n.t('Delivery time expired')],
+    ['5.0', i18n.t('Other problem with mail commands')], ['5.1', i18n.t('Invalid command')], ['5.2', i18n.t('Command written in the wrong format')], ['5.3', i18n.t('Too many delivery addresses')],
+    ['5.4', i18n.t('Command has the wrong details')], ['5.5', i18n.t('Wrong protocol version')], ['5.6', i18n.t('Sign-in reply too long')],
+    ['6.0', i18n.t('Other problem with message contents')], ['6.1', i18n.t('Message format not supported')], ['6.2', i18n.t('Message needs a format change that is not allowed')],
+    ['6.3', i18n.t('Message needs a format change that is not supported')], ['6.5', i18n.t('Could not change the message format')], ['6.6', i18n.t('Message content not available')],
+    ['6.7', i18n.t('Non-ASCII sender or recipient address not permitted')], ['6.8', i18n.t('Sending client does not allow a required UTF-8 reply')],
+    ['6.9', i18n.t('Cannot deliver a message with UTF-8 headers')],
+    ['7.0', i18n.t('Other security problem')], ['7.1', i18n.t('Delivery not allowed')], ['7.2', i18n.t('Sender not allowed to send to the mailing list')],
+    ['7.3', i18n.t('Security conversion required but not possible')], ['7.4', i18n.t('Security features not supported')], ['7.5', i18n.t('Cryptographic failure')],
+    ['7.6', i18n.t('Cryptographic algorithm not supported')], ['7.7', i18n.t('Message integrity failure')], ['7.8', i18n.t('Wrong sign-in details')],
+    ['7.9', i18n.t('Sign-in method not secure enough')], ['7.10', i18n.t('Encryption required')], ['7.11', i18n.t('Sign-in method needs encryption')],
+    ['7.12', i18n.t('Password needs to be changed')], ['7.13', i18n.t('User account disabled')], ['7.14', i18n.t('Trust relationship required')],
+    ['7.15', i18n.t('Message priority too low')], ['7.16', i18n.t('Message too large for its priority')], ['7.17', i18n.t('Mailbox owner has changed')],
+    ['7.18', i18n.t('Domain owner has changed')], ['7.19', i18n.t('Cannot verify recipient ownership history (RRVS)')], ['7.20', i18n.t('No passing DKIM signature found')],
+    ['7.21', i18n.t('No acceptable DKIM signature found')], ['7.22', i18n.t('No valid author-matched DKIM signature found')], ['7.23', i18n.t('SPF validation failed')],
+    ['7.24', i18n.t('SPF validation error')], ['7.25', i18n.t('Reverse DNS check failed')], ['7.26', i18n.t('Several identity checks failed')],
+    ['7.27', i18n.t('Sender domain says it does not accept mail (null MX)')], ['7.28', i18n.t('Mail flood detected')], ['7.29', i18n.t('ARC validation failed')], ['7.30', i18n.t('REQUIRETLS support required')]
+];
+const SETTINGS_STATUS_CODE_NAMES = new Map(SETTINGS_STATUS_CODES);
+const SETTINGS_PROVIDER_CODE_NAMES = new Map([
+    ['5.2.121', i18n.t("Address reached its hourly limit for mail from one sender (Microsoft)")], ['5.2.122', i18n.t("Address reached its hourly mail limit (Microsoft)")],
+    ['5.4.8', i18n.t('MTA-STS validation failed (Microsoft)')], ['5.4.300', i18n.t('Message expired (Microsoft)')]
+]);
+const SETTINGS_CODE_SUBJECT_NAMES = new Map([
+    ['4', i18n.t('All connection and delivery path problems')], ['5', i18n.t('All problems with mail commands')],
+    ['6', i18n.t('All problems with message contents')], ['7', i18n.t('All security problems and mail rules')]
+]);
+const SETTINGS_STANDARD_KEYS = { hard: 'suppression_hard_bounce_standard_codes', soft: 'suppression_soft_bounce_standard_codes' };
+const SETTINGS_STANDARD_CODES = {
+    5: [
+        [i18n.t('Sender address'), ['5.1.7', '5.1.8', '5.1.9']],
+        [i18n.t('Mailbox'), ['5.2.2', '5.2.3', '5.2.4', '5.2.121', '5.2.122']],
+        [i18n.t('Mail server'), ['5.3.1', '5.3.2', '5.3.3', '5.3.4', '5.3.5']],
+        [i18n.t('Connections and delivery paths'), ['5.4.0', '5.4.2', '5.4.3', '5.4.5', '5.4.6', '5.4.7', '5.4.8', '5.4.300']],
+        [i18n.t('Mail commands'), ['5.5.1', '5.5.2', '5.5.3', '5.5.4', '5.5.5', '5.5.6']],
+        [i18n.t('Message content'), ['5.6.x']],
+        [i18n.t('Security and mail rules'), ['5.7.x']]
+    ],
+    4: [
+        [i18n.t('Unspecified failure'), ['4.0.0']],
+        [i18n.t('Sender address'), ['4.1.7', '4.1.8', '4.1.9']],
+        [i18n.t('Mailbox'), ['4.2.1', '4.2.2', '4.2.3', '4.2.4']],
+        [i18n.t('Mail server'), ['4.3.1', '4.3.2', '4.3.3', '4.3.4', '4.3.5']],
+        [i18n.t('Connections and delivery paths'), ['4.4.x']],
+        [i18n.t('Mail commands'), ['4.5.x']],
+        [i18n.t('Message content'), ['4.6.x']],
+        [i18n.t('Security and mail rules'), ['4.7.x']]
+    ]
+};
+let settingsCodesSeen = null;
+
+function settingsCodeName(code) {
+    code = String(code);
+    if (code.endsWith('.x')) return SETTINGS_CODE_SUBJECT_NAMES.get(code.split('.')[1]) || '';
+    return SETTINGS_STATUS_CODE_NAMES.get(code.slice(2)) || SETTINGS_PROVIDER_CODE_NAMES.get(code) || '';
+}
+
+function settingsStandardCovers(code) {
+    const [cls, subject] = String(code).split('.');
+    return (SETTINGS_STANDARD_CODES[cls] || []).some(([, codes]) => codes.includes(code) || codes.includes(cls + '.' + subject + '.x'));
+}
+
+function settingsStandardOn(box) {
+    const toggle = document.getElementById('edit-' + SETTINGS_STANDARD_KEYS[box.dataset.codes]);
+    return !!toggle && toggle.checked;
+}
+
+function settingsStandardCodes(kind, cls, config, lockedKeys, defaults) {
+    const key = SETTINGS_STANDARD_KEYS[kind];
+    if (config[key] === undefined) return '';
+    const groups = SETTINGS_STANDARD_CODES[cls].map(([title, codes]) => '<div><h5>' + escapeHtml(title) + '</h5>' +
+        codes.map(code => '<span><b>' + escapeHtml(code) + '</b>' + escapeHtml(settingsCodeName(code)) + '</span>').join('') + '</div>').join('');
+    return '<div class="ui-set-codes-std">' +
+        renderSettingsEditField(key, config[key], [], SETTINGS_FIELD_DESCRIPTIONS[key] || '', lockedKeys.has(key), defaults[key]) +
+        '<details class="ui-set-codes-std-list"><summary>' + i18n.th('View common mail problems') + '</summary><div class="ui-set-codes-groups">' + groups + '</div></details></div>';
+}
+
+function settingsCodeOf(text, cls) {
+    const match = String(text || '').trim().match(/^([45])\.(\d{1,3})\.(\d{1,3})$/);
+    return match && match[1] === cls ? `${cls}.${Number(match[2])}.${Number(match[3])}` : '';
+}
+
+function settingsCodeList(field) {
+    return String(field.value || '').split(/[\s,]+/).filter(Boolean);
+}
+
+function settingsBounceCodes(kind, config, lockedKeys, defaults) {
+    const key = SETTINGS_CODE_KEYS[kind];
+    if (config[key] === undefined) return '';
+    const locked = lockedKeys.has(key);
+    const cls = kind === 'hard' ? '5' : '4';
+    const id = 'codes-' + kind;
+    const desc = SETTINGS_FIELD_DESCRIPTIONS[key];
+    const picker = locked ? '' : uiPicker({
+        id: 'settings-' + id, label: i18n.t('Failure codes'), value: i18n.th('Choose a failure'), field: true, labelledBy: 'label-' + id + '-also',
+        search: i18n.t('Search codes'), options: SETTINGS_STATUS_CODES.map(([code, name]) => ({
+            label: `${cls}.${code} ${name}`, value: `${cls}.${code}`, onclick: `settingsPickCode('${kind}', '${cls}.${code}')`
+        }))
+    });
+    return '<div class="ui-set-field ui-set-wide ui-set-codes' + (locked ? ' is-locked' : '') + '" data-codes="' + kind + '" data-class="' + cls + '" data-default="' +
+            escapeHtml(String(defaults[key] ?? '')) + '">' +
+        '<details class="ui-collapse ui-set-codes-fold"><summary>' +
+        '<span class="ui-set-choice-head"><span class="ui-label" id="label-' + id + '">' + escapeHtml(SETTINGS_CODES_HEADING) + '</span>' +
+            (locked ? '<span class="ui-set-pill" title="' + i18n.th('Set by an environment variable, change it there') + '">' + SETTINGS_LOCK_ICON + ' ' + i18n.th('Set by ENV: {0}', key.toUpperCase()) + '</span>' : '') +
+            '<span class="ui-set-pill is-changed" title="' + i18n.th('Differs from the default') + '" hidden>' + i18n.th('Changed') + '</span></span>' +
+            '<small class="ui-set-desc" data-codes-summary></small>' +
+            '<svg class="ui-collapse-chevron" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>' +
+        '</summary><div class="ui-set-codes-body">' +
+        '<small class="ui-set-desc">' + escapeHtml(desc) + '</small>' +
+        settingsStandardCodes(kind, cls, config, lockedKeys, defaults) +
+        '<span class="ui-label ui-set-codes-also" id="label-' + id + '-also">' + escapeHtml(settingsFieldLabel(key)) + '</span>' +
+        '<div class="ui-chip-row" data-codes-list aria-labelledby="label-' + id + '-also"></div>' +
+        (locked ? '' : '<div class="ui-sec-ladd ui-flush ui-set-codes-add">' + picker +
+            '<span class="ui-set-codes-other"><input type="text" class="ui-input" id="' + id + '-other" data-search-focus autocomplete="off" spellcheck="false" maxlength="20"' +
+                ' placeholder="' + i18n.th('Or type a {0}.x.x code', cls) + '" aria-label="' + i18n.th('Or type a {0}.x.x code', cls) + '" oninput="settingsCodeTyped(this)"' +
+                ' onkeydown="if (event.key === \'Enter\') { event.preventDefault(); settingsAddCode(this); }">' +
+            '<button type="button" class="ui-btn" onclick="settingsAddCode(this)">' + i18n.th('Add') + '</button></span></div>' +
+            '<small class="ui-set-codes-error ui-text-fail" data-codes-error role="status" hidden></small>') +
+        '<div class="ui-set-codes-seen" data-codes-seen hidden></div>' +
+        '<input type="hidden" id="edit-' + key + '" name="' + key + '" value="' + escapeHtml(String(config[key] ?? '')) + '"' + (locked ? ' disabled' : '') + '>' +
+        '</div></details>' +
+        (locked ? '' : '<button type="button" class="ui-set-clear is-reset" onclick="settingsResetCodes(this)" hidden>' +
+            i18n.th('Reset to default ({0})', i18n.markup(escapeHtml(String(defaults[key] ?? '') || i18n.t('empty')))) + '</button>') +
+        '</div>';
+}
+
+function settingsCodesSummary(standard, count) {
+    if (standard) {
+        return count === 0 ? i18n.t('The app ignores problems like a full mailbox.')
+            : i18n.tn(count, 'The app ignores problems like a full mailbox, plus failures with {0} code you added.', 'The app ignores problems like a full mailbox, plus failures with {0} codes you added.', count);
+    }
+    return count === 0 ? i18n.t('This list has no failures to ignore.')
+        : i18n.tn(count, 'The app ignores failures with {0} chosen code.', 'The app ignores failures with {0} chosen codes.', count);
+}
+
+function settingsShowCodes(box) {
+    const field = box.querySelector('input[type="hidden"]');
+    if (!field) return;
+    const locked = field.disabled;
+    const codes = settingsCodeList(field);
+    const chip = code => {
+        const name = settingsCodeName(code);
+        return '<span class="ui-sec-chip"><b>' + escapeHtml(code) + '</b>' + (name ? ' ' + escapeHtml(name) : '') +
+            (locked ? '' : '<button type="button" data-code="' + escapeHtml(code) + '" onclick="settingsRemoveCode(this)" aria-label="' +
+                i18n.th('Remove {0}', i18n.markup(escapeHtml(code))) + '" title="' + i18n.th('Remove') + '">&times;</button>') + '</span>';
+    };
+    box.querySelector('[data-codes-list]').innerHTML = codes.length ? codes.map(chip).join('') : '<span class="ui-muted">' + i18n.th('You have not added any failures to ignore.') + '</span>';
+    const standard = settingsStandardOn(box);
+    box.dataset.standard = String(standard);
+    const covered = code => standard && settingsStandardCovers(code);
+    box.querySelectorAll('.ui-picker-panel [role="option"]').forEach(option => {
+        const on = covered(option.dataset.value);
+        option.disabled = on;
+        let tag = option.querySelector('small');
+        if (on && !tag) {
+            tag = document.createElement('small');
+            tag.textContent = i18n.t('Already ignored');
+            option.appendChild(tag);
+        } else if (!on && tag) tag.remove();
+    });
+    const seenBox = box.querySelector('[data-codes-seen]');
+    const seen = settingsCodesSeen && !locked
+        ? (settingsCodesSeen[box.dataset.class === '5' ? 'permanent' : 'temporary'] || []).filter(s => !codes.includes(s.code) && !covered(s.code)) : [];
+    seenBox.hidden = !seen.length;
+    const seenDays = Number(seen.length && settingsCodesSeen.days) || 0;
+    seenBox.innerHTML = seen.length ? '<h4 class="ui-set-codes-h">' + escapeHtml(i18n.tn(seenDays, 'Failures seen in the last {0} day', 'Failures seen in the last {0} days', seenDays.toLocaleString())) + '</h4>' +
+        '<small class="ui-set-desc">' + escapeHtml(i18n.t('Choose a failure for the app to ignore. The small number shows how often it happened.')) + '</small>' +
+        '<div class="ui-chip-row">' + seen.map(s => {
+            const name = settingsCodeName(s.code);
+            return '<button type="button" class="ui-chip" data-code="' + escapeHtml(s.code) + '" onclick="settingsAddSeenCode(this)" title="' +
+                escapeHtml(uiCountLabel(s.count, 'failure', 'failures')) + '">+ <b>' + escapeHtml(s.code) + '</b>' + (name ? ' ' + escapeHtml(name) : '') +
+                ' <small>' + escapeHtml(Number(s.count).toLocaleString()) + '</small></button>';
+        }).join('') + '</div>' : '';
+    const changed = !locked && field.value !== box.dataset.default;
+    box.classList.toggle('is-changed', changed);
+    box.querySelectorAll(':scope > .ui-set-codes-fold > summary .ui-set-pill.is-changed, :scope > .is-reset').forEach(el => { el.hidden = !changed; });
+    const summary = box.querySelector('[data-codes-summary]');
+    if (summary) {
+        const effective = new Set(codes.map(code => settingsCodeOf(code, box.dataset.class)).filter(code => code && !covered(code)));
+        summary.textContent = settingsCodesSummary(box.querySelector('[id^="edit-suppression_"][id$="_standard_codes"]') ? standard : null, effective.size);
+    }
+}
+
+function settingsSetCodes(box, codes) {
+    const field = box.querySelector('input[type="hidden"]');
+    if (!field || field.disabled) return;
+    const order = code => code.split('.').map(Number);
+    const sorted = [...new Set(codes)].sort((a, b) => {
+        const x = order(a), y = order(b);
+        return x[1] - y[1] || x[2] - y[2];
+    });
+    field.value = sorted.join(',');
+    const other = box.querySelector('.ui-set-codes-other input');
+    if (other) settingsCodeTyped(other);
+    settingsShowCodes(box);
+    field.form && field.form.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function settingsAddCode(el) {
+    const box = el.closest('.ui-set-codes');
+    const input = box.querySelector('.ui-set-codes-other input');
+    const error = box.querySelector('[data-codes-error]');
+    const cls = box.dataset.class;
+    if (!input.value.trim()) return false;
+    const code = settingsCodeOf(input.value, cls);
+    if (!code) {
+        error.textContent = i18n.t('Type a code like {0}.2.2 that starts with {0}. Or choose a failure from the list.', cls);
+        error.hidden = false;
+        input.setAttribute('aria-invalid', 'true');
+        return false;
+    }
+    settingsCodeTyped(input);
+    settingsSetCodes(box, settingsCodeList(box.querySelector('input[type="hidden"]')).concat(code));
+    input.value = '';
+    input.focus();
+    return true;
+}
+
+function settingsCodeTyped(input) {
+    const error = input.closest('.ui-set-codes').querySelector('[data-codes-error]');
+    error.hidden = true;
+    input.removeAttribute('aria-invalid');
+}
+
+function settingsPickCode(kind, code) {
+    const box = document.querySelector('.ui-set-codes[data-codes="' + kind + '"]');
+    if (box) settingsSetCodes(box, settingsCodeList(box.querySelector('input[type="hidden"]')).concat(code));
+}
+
+function settingsAddSeenCode(btn) {
+    const box = btn.closest('.ui-set-codes');
+    settingsSetCodes(box, settingsCodeList(box.querySelector('input[type="hidden"]')).concat(btn.dataset.code));
+}
+
+function settingsRemoveCode(btn) {
+    const box = btn.closest('.ui-set-codes');
+    const code = btn.dataset.code;
+    settingsSetCodes(box, settingsCodeList(box.querySelector('input[type="hidden"]')).filter(c => c !== code));
+    const next = box.querySelector('[data-codes-list] button') || box.querySelector('.ui-picker-btn');
+    if (next) next.focus();
+}
+
+function settingsResetCodes(btn) {
+    const box = btn.closest('.ui-set-codes');
+    settingsSetCodes(box, String(box.dataset.default || '').split(/[\s,]+/).filter(Boolean));
+}
+
+function settingsShowCodesNeeds() {
+    document.querySelectorAll('.ui-set-codes').forEach(box => {
+        const picked = document.querySelector('input[name="choice-' + box.dataset.codes + '"]:checked');
+        const off = !!picked && picked.value === 'ignore';
+        box.inert = off;
+        box.classList.toggle('is-off', off);
+    });
+}
+
+async function settingsLoadCodesSeen(content) {
+    const boxes = content.querySelectorAll('.ui-set-codes');
+    if (!boxes.length) return;
+    try {
+        const res = await authenticatedFetch('/api/suppressions/bounce-codes');
+        if (!res.ok) return;
+        settingsCodesSeen = await res.json();
+    } catch (e) {
+        return;
+    }
+    boxes.forEach(settingsShowCodes);
+}
+
 const SETTINGS_RSPAMD_CONNECTION_KEYS = ['mailcow_url', 'mailcow_api_key_rw', 'rspamd_password', 'rspamd_url'];
 
-function settingsPlural(n, one, many) { return n === 1 ? one : many; }
-
-function settingsErrorText(body, fallback) {
-    return uiApiErrorText(body, fallback);
+function settingsErrorText(res, body) {
+    return uiSentence(uiHttpErrorText(res.status, body));
 }
 
 async function settingsRspamdState() {
-    // The map is read even while the sync is off: the questions below need it
     const res = await authenticatedFetch('/api/suppressions/rspamd/state?check_map=true');
-    if (!res.ok) throw new Error('Could not read the Rspamd state');
+    if (!res.ok) throw new Error('Could not check the Rspamd blocks. Check the connection and try again.');
     return res.json();
 }
 
-// Returns null when the user cancels, else { action, feature_off } where action is
-// none, keep, remove (after the save), apply (after the save) or fresh (before it)
 async function settingsRspamdTransition(payload, data, newDisabled) {
     const locked = new Set(data.env_locked_keys || []);
     const before = data.editable_config || {};
@@ -668,89 +1230,72 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     const wasOn = featureWasOn && before.suppression_rspamd_sync === true;
     const nowOn = featureOn && value('suppression_rspamd_sync') === true;
     const featureOff = featureWasOn && !featureOn;
-    // Suppressions turned on again with the sync: its list was deleted while it
-    // was off, and the blocks this app left in Rspamd are loaded back into it
-    // (a read only), so nothing here is applied or removed. With the sync off
-    // the app keeps no list, so there is nothing to load.
-    if (!featureWasOn && featureOn) return { action: nowOn ? 'import' : 'none', feature_on: true };
+    const featureOnNow = !featureWasOn && featureOn;
+    if (featureOnNow && !nowOn) return { action: 'none' };
     if (wasOn === nowOn && !featureOff) return { action: 'none' };
-    // Removing talks to the old connection, writing to the new one: never both in one save
     const connectionChanged = SETTINGS_RSPAMD_CONNECTION_KEYS.some(key => key in payload && !locked.has(key)
         && payload[key] !== '********' && String(payload[key] ?? '') !== String(before[key] ?? ''));
     if (connectionChanged) {
-        showToast('Save the mailcow or Rspamd connection change first, then turn Sync with Rspamd on or off.', 'error');
+        showToast(i18n.t('Save your mailcow or Rspamd connection changes first. Then change Sync with Rspamd.'), 'error');
         return null;
     }
     let state;
-    try { state = await settingsRspamdState(); } catch (e) { state = { readable: false, writable: false, managed_count: null, active_count: null, reason_text: 'Rspamd cannot be reached.' }; }
+    try { state = await settingsRspamdState(); } catch (e) { state = { readable: false, writable: false, managed_count: null, active_count: null, reason_text: i18n.t('Rspamd cannot be reached.') }; }
     const n = state.managed_count;
-    const blocks = count => `${count} ${settingsPlural(count, 'block', 'blocks')}`;
 
     if (!nowOn || featureOff) {
-        // Going off: the list is deleted, like the list of a feature that is off
-        if (n === 0) {
-            // Nothing of ours in Rspamd: only the list to confirm (turning
-            // Suppressions off has its own confirmation)
-            const rows = state.list_count || 0;
-            if (!featureOff && rows > 0) {
-                const ok = await showChoiceModal({
-                    title: 'Turn off Sync with Rspamd?',
-                    message: `This app's saved list (${rows} ${settingsPlural(rows, 'entry', 'entries')}) will be deleted. None of its blocks is in Rspamd, so turning the sync on again does not bring them back.`,
-                    choices: [{ value: 'off', label: 'Turn off', kind: 'danger' }]
-                });
-                if (!ok) return null;
-            }
-            return { action: 'none', feature_off: featureOff, purge_rspamd: state.writable ? 'remove' : 'keep' };
-        }
-        const lead = featureOff ? 'Suppressions will turn off and the saved list will be deleted.' : "Sync with Rspamd will stop and this app's saved list will be deleted.";
+        if (n === 0) return { action: 'none' };
+        const lead = i18n.t('The app keeps its list, but changes to it no longer reach Rspamd.');
         if (n === null || !state.writable) {
-            const why = state.reason_text || 'Rspamd cannot be reached.';
+            const why = state.reason_text || i18n.t('Rspamd cannot be reached.');
             const message = n === null
-                ? `${lead} We cannot check or remove this app's Rspamd blocks now: ${why}`
-                : `${lead} ${blocks(n)} from this app remain in Rspamd. They cannot be removed now: ${why}`;
-            const keep = await showChoiceModal({ title: "Keep this app's Rspamd blocks?", message, choices: [{ value: 'keep', label: 'Keep blocks', kind: 'primary' }] });
+                ? [lead, i18n.t('The app cannot check or remove its blocks in Rspamd.'), why].join('\n')
+                : [lead, i18n.tn(n, 'Rspamd still has {0} block from this app that may reject new mail. The app cannot remove them now.',
+                    'Rspamd still has {0} blocks from this app that may reject new mail. The app cannot remove them now.', n), why].join('\n');
+            const keep = await showChoiceModal({ title: i18n.t("Keep this app's Rspamd blocks?"), message, choices: [{ value: 'keep', label: i18n.t('Keep blocks'), kind: 'primary' }] });
             return keep ? { action: 'keep', feature_off: featureOff } : null;
         }
         const picked = await showChoiceModal({
-            title: "Keep this app's Rspamd blocks?",
-            message: `${lead} ${blocks(n)} from this app remain in Rspamd. Remove them or keep them?`,
-            choices: [{ value: 'keep', label: 'Keep blocks' }, { value: 'remove', label: 'Remove blocks', kind: 'danger' }]
+            title: i18n.t("Keep this app's Rspamd blocks?"),
+            message: [lead, i18n.tn(n, "Keep or remove this app's {0} block in Rspamd? Blocks you keep can still reject new mail.",
+                "Keep or remove this app's {0} blocks in Rspamd? Blocks you keep can still reject new mail.", n)].join('\n'),
+            choices: [{ value: 'keep', label: i18n.t('Keep blocks') }, { value: 'remove', label: i18n.t('Remove blocks'), kind: 'danger' }]
         });
         return picked ? { action: picked, feature_off: featureOff, count: n } : null;
     }
 
-    // Coming back on: the list was deleted while the sync was off, and this
-    // app's blocks load back from Rspamd (a read only)
     const pending = state.pending_count;
-    if (!pending) return { action: 'import' };
-    // Changes still wait only when deleting the list failed: what mailcow
-    // changed comes into the list first, then they are written
+    if (!pending) return { action: 'import', feature_on: featureOnNow };
+    const title = featureOnNow ? i18n.t('Turn on Suppressions?') : i18n.t('Turn on sync with Rspamd?');
     if (!state.readable) {
-        // What is in Rspamd now cannot be checked: say so before anything is written there
-        const why = state.reason_text || 'Rspamd cannot be reached.';
+        const why = state.reason_text || i18n.t('Rspamd cannot be reached.');
         const ok = await showChoiceModal({
-            title: 'Turn on Sync with Rspamd?',
-            message: `We cannot check this app's Rspamd blocks now: ${why} Turning on the sync writes the list's waiting changes once Rspamd can be reached.`,
-            choices: [{ value: 'apply', label: 'Turn on', kind: 'primary' }]
+            title,
+            message: [i18n.t('The app cannot check its blocks in Rspamd now.'), why, i18n.t('With sync on, the app sends saved changes when it can connect.')].join('\n'),
+            choices: [{ value: 'apply', label: i18n.t('Turn on'), kind: 'primary' }]
         });
-        return ok ? { action: 'apply', count: pending } : null;
+        return ok ? { action: 'apply', feature_on: featureOnNow } : null;
     }
-    const changes = `${pending} waiting ${settingsPlural(pending, 'change', 'changes')}`;
+    if (!state.writable) return { action: 'apply', feature_on: featureOnNow };
     const picked = await showChoiceModal({
-        title: 'Turn on Sync with Rspamd?',
-        message: `Apply the ${changes} to Rspamd, or start fresh? Starting fresh deletes the whole list and removes this app's Rspamd blocks. Other Rspamd entries stay.`,
-        choices: [{ value: 'fresh', label: 'Start fresh', kind: 'danger' }, { value: 'apply', label: 'Apply changes', kind: 'primary' }]
+        title,
+        message: [i18n.tn(pending, "Apply the {0} waiting change, or delete the list and this app's blocks in Rspamd?",
+            "Apply the {0} waiting changes, or delete the list and this app's blocks in Rspamd?", pending),
+            i18n.t('Deleting the list removes everything saved with it for good. Other blocks in Rspamd stay.')].join('\n'),
+        choices: [{ value: 'fresh', label: i18n.t('Delete list and Rspamd blocks'), kind: 'danger' }, { value: 'apply', label: i18n.t('Apply changes'), kind: 'primary' }]
     });
-    return picked ? { action: picked, count: pending } : null;
+    return picked ? { action: picked, feature_on: featureOnNow } : null;
 }
 
-// After the save: carry out the choice. Returns the toast to show, [text, kind]
 async function settingsRspamdAfterSave(plan, saved) {
-    if (plan.action === 'remove' && !plan.feature_off) {
-        // Bound to this save: refused once another save turned the sync on or off
-        // again. A save that did not turn it off (another window did first) has none
+    const off = plan.feature_off ? i18n.t('Suppressions are off.') : i18n.t('Sync with Rspamd is off.');
+    const on = plan.feature_on ? i18n.t('Suppressions are on.') : i18n.t('Sync with Rspamd is on.');
+    if (plan.action === 'remove') {
         const transition = saved && saved.rspamd_off_transition;
-        if (!transition) return ["Sync with Rspamd was already off (changed in another window). Nothing was removed from Rspamd.", 'error'];
+        if (!transition) {
+            return [plan.feature_off ? i18n.t('Another window already turned Suppressions off. No Rspamd blocks were removed by this save.')
+                : i18n.t('Another window already turned Sync with Rspamd off. No Rspamd blocks were removed by this save.'), 'error'];
+        }
         const res = await authenticatedFetch('/api/suppressions/rspamd/clear', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ transition })
@@ -758,89 +1303,90 @@ async function settingsRspamdAfterSave(plan, saved) {
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
             return [(body.detail && body.detail.code === 'not_confirmed')
-                ? 'Sync with Rspamd is off. Block removal could not be confirmed. Check Rspamd before retrying.'
-                : `Sync with Rspamd is off, but this app's Rspamd blocks could not be removed: ${settingsErrorText(body, res.statusText)}`, 'error'];
+                ? `${off} ${i18n.t('Check Rspamd to see whether its blocks were removed before trying again.')}`
+                : `${off} ${i18n.t('The app could not remove its blocks in Rspamd.')}\n${settingsErrorText(res, body)}`, 'error'];
         }
-        return [`Sync with Rspamd is off. Removed ${body.removed_blocks} app ${settingsPlural(body.removed_blocks, 'block', 'blocks')} from Rspamd.`, 'success'];
+        return [`${off} ${i18n.tn(body.removed_blocks, 'Removed {0} app block from Rspamd.', 'Removed {0} app blocks from Rspamd.', body.removed_blocks)}`, 'success'];
     }
-    if (plan.action === 'keep' && !plan.feature_off) return ['Sync with Rspamd is off. Existing Rspamd blocks were kept.', 'success'];
+    if (plan.action === 'keep') return [`${off} ${i18n.t('Existing Rspamd blocks were kept.')}`, 'success'];
     if (plan.action === 'apply') {
-        // What changed in mailcow comes in first, then the list's waiting changes are written
         const res = await authenticatedFetch('/api/suppressions/sync?after_change=true', { method: 'POST' });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) return [`Sync with Rspamd is on, but Rspamd was not updated yet: ${settingsErrorText(body, res.statusText)}`, 'error'];
+        if (!res.ok) return [`${on} ${i18n.t('Changes have not reached Rspamd yet.')}\n${settingsErrorText(res, body)}`, 'error'];
         const list = (body.list_added || body.list_removed)
-            ? ` List updated from Rspamd: ${body.list_added || 0} added, ${body.list_removed || 0} deleted.` : '';
-        if (body.written) return [`Sync with Rspamd is on. Rspamd updated: ${body.added} added, ${body.removed} removed.${list}`, 'success'];
-        if (body.pending_count) return [`Sync with Rspamd is on, but ${body.pending_count} ${settingsPlural(body.pending_count, 'change waits', 'changes wait')}: the Read-Write API key is not set.${list}`, 'error'];
-        return [`Sync with Rspamd is on. Rspamd is already up to date.${list}`, 'success'];
+            ? ` ${i18n.t('List updated from Rspamd: {0} added, {1} deleted.', body.list_added || 0, body.list_removed || 0)}` : '';
+        if (body.written) return [`${on} ${i18n.t('Rspamd updated: {0} added, {1} removed.', body.added, body.removed)}${list}`, 'success'];
+        if (body.pending_count) {
+            const waiting = plan.feature_on
+                ? i18n.tn(body.pending_count, 'Suppressions are on, but {0} change waits: a read-write API key is missing. Add it in Settings > mailcow > Connection.',
+                    'Suppressions are on, but {0} changes wait: a read-write API key is missing. Add it in Settings > mailcow > Connection.', body.pending_count)
+                : i18n.tn(body.pending_count, 'Sync with Rspamd is on, but {0} change waits: a read-write API key is missing. Add it in Settings > mailcow > Connection.',
+                    'Sync with Rspamd is on, but {0} changes wait: a read-write API key is missing. Add it in Settings > mailcow > Connection.', body.pending_count);
+            return [`${waiting}${list}`, 'error'];
+        }
+        return [`${on} ${i18n.t('Rspamd is already up to date.')}${list}`, 'success'];
     }
     if (plan.action === 'import') {
-        const what = plan.feature_on ? 'Suppressions are on' : 'Sync with Rspamd is on';
         const res = await authenticatedFetch('/api/suppressions/rspamd/import', { method: 'POST' });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) return [`${what}, but this app's Rspamd blocks could not be loaded yet: ${settingsErrorText(body, res.statusText)} They load on the next try.`, 'error'];
-        if (body.reason === 'no_password') return [`${what}, but this app's Rspamd blocks load only once the Rspamd password is set.`, 'error'];
-        // The count belongs to this request only when it did the load
-        if (!body.loaded) return [`${what}.`, 'success'];
+        if (!res.ok) return [`${on} ${i18n.t('The app could not load its blocks from Rspamd yet.')}\n${settingsErrorText(res, body)}\n${i18n.t('The app will try again.')}`, 'error'];
+        if (body.reason === 'no_password') return [`${on} ${i18n.t('Add the Rspamd password in Settings > mailcow > Rspamd to load the blocks.')}`, 'error'];
+        if (!body.loaded) return [on, 'success'];
         return body.imported
-            ? [`${what}. Loaded ${body.imported} ${settingsPlural(body.imported, 'block', 'blocks')} from Rspamd.`, 'success']
-            : [`${what}. No blocks of this app were in Rspamd.`, 'success'];
+            ? [`${on} ${i18n.tn(body.imported, 'Loaded {0} block from Rspamd.', 'Loaded {0} blocks from Rspamd.', body.imported)}`, 'success']
+            : [`${on} ${i18n.t('Rspamd has no saved blocks from this app to load.')}`, 'success'];
     }
-    if (plan.action === 'fresh') return ['Started fresh. The list is empty and this app\'s Rspamd blocks are removed. Sync with Rspamd is on.', 'success'];
+    if (plan.action === 'fresh') return [`${on}\n${i18n.t("The old list, everything saved with it, and this app's blocks in Rspamd were deleted.")}`, 'success'];
     return null;
 }
 
-// Predefined options for settings fields (renders as dropdown instead of text input)
+const SETTINGS_CODES_HEADING = i18n.t('Failures to ignore');
+
+const SETTINGS_GENERATE_KEY = i18n.t('Generate');
+const SETTINGS_PASSWORD_REMOVE_OFF = i18n.t('Turn off Basic Auth to remove the password.');
+const SETTINGS_PASSWORD_REMOVE_ENV = i18n.t('AUTH_ENABLED in the environment keeps Basic Auth on. Remove it there to remove the password.');
+
 const SETTINGS_FIELD_OPTIONS = {
     webhook_type: [
-        { value: 'generic', label: 'Generic - JSON POST {title, message, ...}' },
-        { value: 'slack', label: 'Slack - Incoming Webhook' },
-        { value: 'discord', label: 'Discord - Webhook URL' },
-        { value: 'telegram', label: 'Telegram - Bot API (set chat ID)' },
-        { value: 'ntfy', label: 'ntfy - topic URL' },
-        { value: 'gotify', label: 'Gotify - /message?token=...' }
+        { value: 'generic', label: i18n.t('Generic - JSON POST {title, message, ...}') },
+        { value: 'slack', label: i18n.t('Slack - Incoming Webhook') },
+        { value: 'discord', label: i18n.t('Discord - Webhook URL') },
+        { value: 'telegram', label: i18n.t('Telegram - Bot API (set chat ID)') },
+        { value: 'ntfy', label: i18n.t('ntfy - topic URL') },
+        { value: 'gotify', label: i18n.t('Gotify - /message?token=...') }
     ],
-    // How dates and times are written (utils.js); the example under them shows the choice
+    log_level: ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'].map(level => ({ value: level, label: level })),
+    app_language: i18n.languages().map(({ code, name }) => ({ value: code, label: name })),
     date_format: [
-        { value: 'browser', label: 'Browser' },
+        { value: 'browser', label: i18n.t('Browser') },
         { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
         { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY' },
         { value: 'DD.MM.YYYY', label: 'DD.MM.YYYY' },
         { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' }
     ],
     time_format: [
-        { value: '24h', label: '24-hour (13:05)' },
-        { value: '12h', label: '12-hour (1:05 PM)' },
-        { value: 'browser', label: 'Browser' }
+        { value: '24h', label: i18n.t('24-hour (13:05)') },
+        { value: '12h', label: i18n.t('12-hour (1:05 PM)') },
+        { value: 'browser', label: i18n.t('Browser') }
     ],
-    // The Outbound bounce choices (settingsBounceChoice): {count} is the number field
     suppression_hard_bounce_action: [
-        { value: 'suppress', label: 'Block new mail to the address and delete its queued mail', needs: 'logs rw-queue sync' },
-        { value: 'delete', label: 'Delete its queued mail', needs: 'logs rw-queue', hint: 'Does not block new mail to the address.' },
-        { value: 'ignore', label: 'Do nothing' }
+        { value: 'suppress', label: i18n.t('Block new mail to the failed address. Delete any mail to it still waiting to be sent.'), needs: 'logs rw-queue sync' },
+        { value: 'delete', label: i18n.t('Delete any mail to the failed address still waiting to be sent.'), needs: 'logs rw-queue', hint: i18n.t('New mail to this address is still allowed.') },
+        { value: 'ignore', label: i18n.t('Do nothing.') }
     ],
     suppression_soft_bounce_action: [
-        { value: 'count', label: 'Keep retrying; block new mail after {count} failures', needs: 'logs sync',
-            hint: 'Each failed retry counts, even for the same message.' },
-        { value: 'suppress', label: 'Keep retrying; block new mail at the first failure', needs: 'logs sync' },
-        { value: 'ignore', label: 'Do nothing; keep retrying' }
+        { value: 'count', label: i18n.t('Keep retrying. Block new mail to the address after {count} failures.'), needs: 'logs sync',
+            hint: i18n.t('Each failed try counts, even for the same message.') },
+        { value: 'suppress', label: i18n.t('Keep retrying. Block new mail to the address after the first failure.'), needs: 'logs sync' },
+        { value: 'ignore', label: i18n.t('Keep retrying without blocking new mail.') }
     ]
 };
 
-// Now, written as the Date Format and Time Format fields say, before they are saved
-function settingsShowFormatExample(root) {
-    const out = root && root.querySelector('#settings-format-example');
-    if (!out) return;
-    const picked = (key, fallback) => { const el = root.querySelector('#edit-' + key); return el && el.value ? el.value : fallback; };
-    const now = zonedParts(new Date());
-    out.textContent = `Example: ${writeDate(now, { fmt: picked('date_format', appDateFmt()) })}, ${writeClock(now, { fmt: picked('time_format', appTimeFmt()) })}`;
+function settingsLogLevel(value) {
+    const level = String(value || '').trim().toUpperCase();
+    return SETTINGS_FIELD_OPTIONS.log_level.some(opt => opt.value === level) ? level : 'WARNING';
 }
 
-// Agents > App address for agents: the address to offer, which the person can
-// change. The OAuth2 callback names the app's public address when it is set;
-// otherwise the address this page is open at. Only an address the server
-// accepts (https, or http on this computer) is offered, else ''
 function settingsAgentUrlSuggestion(redirectUri, pageOrigin) {
     for (const candidate of [redirectUri, pageOrigin]) {
         let url;
@@ -856,9 +1402,6 @@ function settingsAgentUrlSuggestion(redirectUri, pageOrigin) {
     return '';
 }
 
-// The suggestion shows in the empty field. With agent access on, it becomes the
-// field's value (an unsaved change) when the form opens and when the switch is
-// turned on; fill is false while typing, so a cleared field stays empty
 function settingsSuggestAgentUrl(root, fill) {
     const field = root && root.querySelector('#edit-agent_access_url');
     if (!field || field.disabled) return;
@@ -872,9 +1415,6 @@ function settingsSuggestAgentUrl(root, fill) {
     }
 }
 
-// Agent access needs sign-in, so a person can approve each agent: with Basic
-// Auth and OAuth2 both off the switch is locked and says where to turn sign-in
-// on. Turning the last one off in this form also turns agent access off
 function settingsLockAgentAccess(root, signInChanged, signInElsewhere) {
     const toggle = root && root.querySelector('#edit-agent_access_enabled');
     const row = toggle && toggle.closest('.ui-set-bool');
@@ -887,7 +1427,6 @@ function settingsLockAgentAccess(root, signInChanged, signInElsewhere) {
         toggle.checked = false;
         toggle.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    // Only the switch is locked and dimmed: the note stays readable, also to a screen reader
     const main = row.querySelector('.ui-set-bool-main') || toggle;
     main.inert = !signIn;
     main.classList.toggle('is-off', !signIn);
@@ -901,13 +1440,11 @@ function settingsLockAgentAccess(root, signInChanged, signInElsewhere) {
         note.className = 'ui-text-warn';
         note.setAttribute('role', 'status');
         note.dataset.agentLock = '';
-        note.textContent = 'Turn on Basic Auth or OAuth2 in Settings → Authentication first.';
+        note.textContent = i18n.t('Turn on Basic Auth or OAuth2 in Settings > Authentication first.');
         row.appendChild(note);
     }
 }
 
-// The IANA time zones this browser knows, UTC first; none where the browser
-// cannot list them (the field is then a text box)
 function settingsTimeZoneNames() {
     let names = [];
     try {
@@ -918,10 +1455,8 @@ function settingsTimeZoneNames() {
     return ['UTC', ...names.filter(name => name !== 'UTC')];
 }
 
-const SETTINGS_TZ_NOT_SET = 'Not set (UTC)';
+const SETTINGS_TZ_NOT_SET = i18n.t('Not set (UTC)');
 
-// How far a zone's clock is from UTC now (daylight saving included), as
-// "UTC+03:00"; '' for a name this browser does not know
 function settingsZoneOffset(name) {
     try {
         const part = new Intl.DateTimeFormat('en-US', { timeZone: name || 'UTC', timeZoneName: 'longOffset' })
@@ -933,13 +1468,11 @@ function settingsZoneOffset(name) {
     }
 }
 
-// The picker's button: the zone's name, then its offset
 function settingsZoneButton(name) {
     const offset = settingsZoneOffset(name);
     return escapeHtml(name || SETTINGS_TZ_NOT_SET) + (offset ? ` <small class="ui-zone-offset">${offset}</small>` : '');
 }
 
-// The Time Zone picker writes its choice to the hidden field the form saves
 function settingsPickZone(option) {
     const field = document.getElementById('edit-tz');
     if (!field || field.disabled) return;
@@ -948,8 +1481,6 @@ function settingsPickZone(option) {
     field.form && field.form.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-// The button and the chosen option follow the hidden field; the note about
-// the saved zone goes once another one is picked
 function settingsShowZone(field) {
     const host = field.parentElement.querySelector('.ui-picker');
     if (!host) return;
@@ -968,171 +1499,162 @@ function settingsTimeZoneKnown(name) {
     }
 }
 
-// Edit form tabs (same order as env.example sections) with descriptions from env.example
-// Keys grouped logically within each tab
 var SETTINGS_EDIT_TABS = [
     {
-        id: 'mailcow', label: 'Mailcow', description: 'Your mailcow instance URL and API credentials. API key needs read access to logs (generate from System → Configuration → Access → Administrators → API in mailcow admin). Set verify SSL to false only for development with self-signed certificates.', groups: [
-            { label: 'Connection', keys: ['mailcow_url', 'mailcow_api_key', 'mailcow_api_key_rw'] },
+        id: 'mailcow', label: 'mailcow', description: i18n.t('Connect this app to mailcow and Rspamd.'), groups: [
+            { label: i18n.t('Connection'), keys: ['mailcow_url', 'mailcow_api_key', 'mailcow_api_key_rw'] },
             { label: 'Rspamd', keys: ['rspamd_password', 'rspamd_url'] },
-            { label: 'Advanced', keys: ['mailcow_api_timeout', 'mailcow_api_verify_ssl'] }
+            { label: i18n.t('Advanced'), keys: ['mailcow_api_timeout', 'mailcow_api_verify_ssl'] }
         ]
     },
     {
-        id: 'fetch', label: 'Fetch', description: 'How often to fetch logs from mailcow and how many records per request. Lower interval = more frequent updates, higher load. Retention: how many days to keep logs in the database (older logs are deleted).', groups: [
-            { label: 'Timing', keys: ['fetch_interval'] },
-            { label: 'Counts per Request', keys: ['fetch_count_postfix', 'fetch_count_rspamd', 'fetch_count_netfilter'] },
-            { label: 'Pagination', keys: ['fetch_max_pages'] },
-            { label: 'Retention', keys: ['retention_days'] },
-            { label: 'Excluded addresses', keys: ['blacklist_emails'] }
+        id: 'fetch', label: i18n.t('Fetch'), description: i18n.t('Choose how often to fetch mail logs, how long to keep them and how to link logs from the same message.'), groups: [
+            { label: i18n.t('Timing'), keys: ['fetch_interval'] },
+            { label: i18n.t('Logs per request'), keys: ['fetch_count_postfix', 'fetch_count_rspamd', 'fetch_count_netfilter'] },
+            { label: i18n.t('Pagination'), keys: ['fetch_max_pages'] },
+            { label: i18n.t('Retention'), keys: ['retention_days'] },
+            { label: i18n.t('Excluded addresses'), keys: ['blacklist_emails'] },
+            { label: i18n.t('Message linking'), keys: ['max_correlation_age_minutes', 'correlation_check_interval'] }
         ]
     },
     {
-        id: 'correlation', label: 'Correlation', description: 'Correlation links Postfix logs to messages. Max age: stop searching for correlations older than this (minutes). Check interval: how often to run the correlation job (seconds).', groups: [
-            { label: 'Settings', keys: ['max_correlation_age_minutes', 'correlation_check_interval'] }
+        id: 'application', label: i18n.t('Application'), description: i18n.t('Set the app appearance, time display, and search limits.'), groups: [
+            { label: i18n.t('Appearance'), keys: ['app_port', 'app_title', 'app_logo_url'] },
+            { label: i18n.t('Time'), keys: ['tz', 'date_format', 'time_format'] },
+            { label: i18n.t('Language'), keys: ['app_language'] },
+            { label: i18n.t('Logging'), keys: ['log_level', 'debug'] },
+            { label: i18n.t('Limits'), keys: ['max_search_results', 'csv_export_limit', 'scheduler_workers'] }
         ]
     },
     {
-        id: 'application', label: 'Application', description: 'Web app port, title, logo and time zone. Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL. Debug mode shows detailed errors (do not enable in production). Search/CSV limits and scheduler worker count.', groups: [
-            { label: 'Basic', keys: ['app_port', 'app_title', 'app_logo_url'] },
-            { label: 'Time', keys: ['tz', 'date_format', 'time_format'] },
-            { label: 'Logging', keys: ['log_level', 'debug'] },
-            { label: 'Limits', keys: ['max_search_results', 'csv_export_limit', 'scheduler_workers'] }
+        id: 'features', label: i18n.t('Features'), description: i18n.t('Choose which features to use. Turning a feature off deletes its stored data, except the suppression list. You will be asked to confirm when you save.'), groups: [
+            { label: i18n.t('Features'), keys: ['disabled_features'] }
         ]
     },
     {
-        id: 'features', label: 'Features', description: 'Turn off what you do not use. A feature that is off disappears from the menu and stops its background jobs. Turning a feature off deletes its stored data, so you are asked first.', groups: [
-            { label: 'Features', keys: ['disabled_features'] }
+        id: 'blacklist', label: i18n.t('Blocklists'), description: i18n.t('Choose which sending IPs to check against blocklists.'), groups: [
+            { label: i18n.t('Monitoring sources'), keys: ['blacklist_source_server_ip', 'blacklist_source_transports', 'blacklist_source_relayhosts', 'blacklist_source_manual_hosts'] },
+            { label: i18n.t('DNS resolver'), keys: ['blacklist_dns_servers'] }
         ]
     },
     {
-        id: 'blacklist', label: 'IP Blacklist (RBL)', description: 'The blacklist monitor checks whether your mail server IPs are listed on spam blacklists (Spamhaus and others). Choose which hosts are monitored below. Note: Spamhaus refuses queries sent through public DNS resolvers, so point this at your own resolver if the Spamhaus checks come back as unknown.', groups: [
-            { label: 'Monitoring sources', keys: ['blacklist_source_server_ip', 'blacklist_source_transports', 'blacklist_source_relayhosts', 'blacklist_source_manual_hosts'] },
-            { label: 'DNS resolver', keys: ['blacklist_dns_servers'] }
+        id: 'domains', label: i18n.t('Domains'), description: i18n.t("Choose which sending IPs to check against your domains' SPF records."), groups: [
+            { label: i18n.t('SPF check sources'), keys: ['domain_spf_source_server_ip', 'domain_spf_source_transports', 'domain_spf_source_relayhosts', 'domain_spf_source_manual_hosts', 'domain_spf_source_dmarc_history'] }
         ]
     },
     {
-        id: 'domains', label: 'Domains', description: 'DNS checks for your domains (SPF, DKIM, DMARC, DNSSEC, DANE, MTA-STS) on the Domains page. Choose which sending IPs must pass each domain SPF record - with a relay setup the relay IPs matter, not the auto-detected WAN IP.', groups: [
-            { label: 'SPF check sources', keys: ['domain_spf_source_server_ip', 'domain_spf_source_transports', 'domain_spf_source_relayhosts', 'domain_spf_source_manual_hosts', 'domain_spf_source_dmarc_history'] }
+        id: 'auth', label: i18n.t('Authentication'), description: i18n.t('Choose how users sign in and how long they stay signed in.'), groups: [
+            { label: i18n.t('Basic Auth'), intro: i18n.t('Changing sign-in methods, credentials or provider endpoints signs out other users and disconnects agents.'), keys: ['basic_auth_enabled', 'auth_username', 'auth_password', 'auth_max_failure_clients'] },
+            { label: 'OAuth2 / OIDC', keys: ['oauth2_enabled', 'oauth2_provider_name', 'oauth2_trust_unverified_email'] },
+            { label: i18n.t('Endpoint discovery'), needs: 'oauth2_enabled', keys: ['oauth2_issuer_url', 'oauth2_use_oidc_discovery'] },
+            { label: i18n.t('Manual endpoints'), needs: 'oauth2_enabled', keys: ['oauth2_authorization_url', 'oauth2_token_url', 'oauth2_userinfo_url'] },
+            { label: i18n.t('Provider credentials'), needs: 'oauth2_enabled', keys: ['oauth2_client_id', 'oauth2_client_secret', 'oauth2_redirect_uri', 'oauth2_scopes'] },
+            { label: i18n.t('Session limits'), intro: i18n.t('These limits apply to browser sessions, including Basic Auth and OAuth2 / OIDC. Agents and API tokens are not affected.'), keys: ['session_idle_enabled', 'session_idle_timeout_minutes', 'session_expiry_hours'] },
+            { label: i18n.t('Sessions'), keys: ['session_secret_key', 'session_max_entries'] }
         ]
     },
     {
-        id: 'auth', label: 'Authentication', description: 'How users sign in to this app. Basic authentication protects every page and API endpoint with a username and password. OAuth2/OIDC signs users in through an external provider (mailcow, Keycloak, ...). Both can be enabled at the same time. Changing these settings disconnects every AI agent.', groups: [
-            { label: 'Basic Auth', keys: ['basic_auth_enabled', 'auth_username', 'auth_password', 'auth_max_failure_clients'] },
-            { label: 'OAuth2 / OIDC', keys: ['oauth2_enabled', 'oauth2_provider_name'] },
-            { label: 'OAuth2 - Discovery (automatic)', keys: ['oauth2_issuer_url', 'oauth2_use_oidc_discovery'] },
-            { label: 'OAuth2 - Endpoints (only without discovery)', keys: ['oauth2_authorization_url', 'oauth2_token_url', 'oauth2_userinfo_url'] },
-            { label: 'OAuth2 - Credentials', keys: ['oauth2_client_id', 'oauth2_client_secret', 'oauth2_redirect_uri', 'oauth2_scopes'] },
-            { label: 'Sessions', keys: ['session_secret_key', 'session_expiry_hours', 'session_max_entries'] }
+        id: 'users', label: i18n.t('Users'), description: i18n.t('Manage who can sign in and what each user can do.'), groups: []
+    },
+    {
+        id: 'agents', label: i18n.t('Agents'), description: i18n.t('Allow AI agents, such as Claude Code and Codex, to access and use this app.'), groups: [
+            { label: i18n.t('Access'), keys: ['agent_access_enabled', 'agent_access_url', 'agent_access_max_days'] }
         ]
     },
     {
-        id: 'agents', label: 'Agents', description: 'Allow AI agents, such as Claude Code and Codex, to access and use this app.', groups: [
-            { label: 'Access', keys: ['agent_access_enabled', 'agent_access_url', 'agent_access_max_days'] }
+        id: 'smtp', label: 'SMTP', description: i18n.t('Set up email delivery for alerts and reports.'), groups: [
+            { label: i18n.t('Enable'), keys: ['smtp_enabled'] },
+            { label: i18n.t('Server'), needs: 'smtp_enabled', keys: ['smtp_host', 'smtp_port'] },
+            { label: i18n.t('Security'), needs: 'smtp_enabled', keys: ['smtp_use_tls', 'smtp_use_ssl', 'smtp_verify_ssl'] },
+            { label: i18n.t('Authentication'), needs: 'smtp_enabled', keys: ['smtp_user', 'smtp_password', 'smtp_relay_mode'] },
+            { label: i18n.t('Sender'), needs: 'smtp_enabled', keys: ['smtp_from'] }
         ]
     },
     {
-        id: 'smtp', label: 'SMTP', description: 'SMTP for sending notifications (alerts, weekly summary). Relay mode: for local relay servers that do not require authentication (only host and from address needed).', groups: [
-            { label: 'Enable', keys: ['smtp_enabled'] },
-            { label: 'Server', keys: ['smtp_host', 'smtp_port'] },
-            { label: 'Security', keys: ['smtp_use_tls', 'smtp_use_ssl', 'smtp_verify_ssl'] },
-            { label: 'Authentication', keys: ['smtp_user', 'smtp_password', 'smtp_relay_mode'] },
-            { label: 'From Address', keys: ['smtp_from'] }
+        id: 'notifications', label: i18n.t('Notifications'), description: i18n.t('Choose where to send alerts.'), groups: [
+            { label: i18n.t('Email addresses'), keys: ['admin_email', 'blacklist_alert_email', 'dmarc_error_email', 'enable_weekly_summary'] },
+            { label: i18n.t('Alert types'), keys: ['dns_change_alerts_enabled'] }
         ]
     },
     {
-        id: 'notifications', label: 'Notifications', description: 'Where alerts are delivered. Add one or more destinations (Slack, Telegram, ntfy, ...) below and choose which alerts each one receives, plus the email addresses used for the different alert types.', groups: [
-            { label: 'Email addresses', keys: ['admin_email', 'blacklist_alert_email', 'dmarc_error_email', 'enable_weekly_summary'] },
-            { label: 'Alert types', keys: ['dns_change_alerts_enabled'] }
+        id: 'smtp_abuse', label: i18n.t('Outgoing spam'), description: i18n.t('Block sending from mailboxes that exceed a fixed message limit within a set time. See and manage them in Security > Settings > Outgoing spam.'), groups: [
+            { label: i18n.t('Enable'), keys: ['smtp_abuse_enabled'] },
+            { label: i18n.t('Limit'), needs: 'smtp_abuse_enabled', keys: ['smtp_abuse_threshold', 'smtp_abuse_window_minutes'] },
+            { label: i18n.t('Response'), needs: 'smtp_abuse_enabled', keys: ['smtp_abuse_revoke_app_passwords', 'smtp_abuse_unblock_grace_minutes', 'smtp_abuse_help_address'] }
         ]
     },
     {
-        id: 'smtp_abuse', label: 'SMTP Abuse (Beta)', description: 'Beta - please report issues on GitHub. Enforcement layer: automatically disables SMTP (sending) for a mailbox that exceeds a hard outbound limit - the usual signature of a compromised account. The mailbox still receives mail; if its app passwords are revoked too, mail apps that sign in with one stop working. Requires a Read-Write mailcow API key. Manage blocked mailboxes and the whitelist under Security → Settings → Outgoing spam.', groups: [
-            { label: 'Enable', keys: ['smtp_abuse_enabled'] },
-            { label: 'Limit', keys: ['smtp_abuse_threshold', 'smtp_abuse_window_minutes'] },
-            { label: 'Response', keys: ['smtp_abuse_revoke_app_passwords', 'smtp_abuse_unblock_grace_minutes', 'smtp_abuse_help_address'] }
+        id: 'anomaly', label: i18n.t('Anomaly detection'), description: i18n.t('Get alerts about unusual sending and repeated failed logins.'), groups: [
+            { label: i18n.t('Enable'), keys: ['anomaly_detection_enabled'] },
+            { label: i18n.t('Sending spikes'), keys: ['anomaly_volume_multiplier', 'anomaly_volume_min_messages', 'anomaly_baseline_days'] },
+            { label: i18n.t('Failed logins'), keys: ['anomaly_auth_failure_threshold'] },
+            { label: i18n.t('Timing'), keys: ['anomaly_check_interval', 'anomaly_alert_cooldown_hours'] }
         ]
     },
     {
-        id: 'anomaly', label: 'Anomaly Detection (Beta)', description: 'Beta - please report issues on GitHub. Detect compromised mailboxes and auth attacks. Alerts when a mailbox sends far above its own baseline (possible account takeover). Daily send patterns are learned automatically - a mailbox that sends a big batch at the same hour every day will not alert unless it bursts off-schedule or far above its usual size or when a username accumulates many auth failures. Alerts go to email + webhook and appear on the dashboard.', groups: [
-            { label: 'Enable', keys: ['anomaly_detection_enabled'] },
-            { label: 'Volume Spike', keys: ['anomaly_volume_multiplier', 'anomaly_volume_min_messages', 'anomaly_baseline_days'] },
-            { label: 'Auth Failures', keys: ['anomaly_auth_failure_threshold'] },
-            { label: 'Timing', keys: ['anomaly_check_interval', 'anomaly_alert_cooldown_hours'] }
+        id: 'dmarc', label: i18n.t('DMARC & TLS'), description: i18n.t('Manage report retention, uploads, deletion, and policy suggestions.'), groups: [
+            { label: i18n.t('Retention'), keys: ['dmarc_retention_days'] },
+            { label: i18n.t('Features'), keys: ['dmarc_manual_upload_enabled', 'dmarc_allow_report_delete'] },
+            { label: i18n.t('Policy suggestions'), keys: ['dmarc_insights_window_days', 'dmarc_insights_pass_threshold', 'dmarc_insights_min_volume'] }
         ]
     },
     {
-        id: 'dmarc', label: 'DMARC & TLS', description: 'How long DMARC and TLS reports are kept (days). Allow uploading reports by hand and deleting them from the UI. Weekly summary: enable email report sent to admin.', groups: [
-            { label: 'Retention', keys: ['dmarc_retention_days'] },
-            { label: 'Features', keys: ['dmarc_manual_upload_enabled', 'dmarc_allow_report_delete'] },
-            { label: 'Insights (policy recommendations)', keys: ['dmarc_insights_window_days', 'dmarc_insights_pass_threshold', 'dmarc_insights_min_volume'] }
+        id: 'dmarc_imap', label: i18n.t('DMARC & TLS IMAP'), description: i18n.t('Import DMARC and TLS reports from a mailbox.'), groups: [
+            { label: i18n.t('Enable'), keys: ['dmarc_imap_enabled'] },
+            { label: i18n.t('Connection'), keys: ['dmarc_imap_host', 'dmarc_imap_port', 'dmarc_imap_use_ssl', 'dmarc_imap_verify_ssl'] },
+            { label: i18n.t('Authentication'), keys: ['dmarc_imap_user', 'dmarc_imap_password'] },
+            { label: i18n.t('Settings'), keys: ['dmarc_imap_folder', 'dmarc_imap_delete_after', 'dmarc_imap_interval', 'dmarc_imap_run_on_startup', 'dmarc_imap_batch_size', 'dmarc_imap_scan_all_unseen'] }
         ]
     },
     {
-        id: 'dmarc_imap', label: 'DMARC & TLS IMAP', description: 'Import DMARC and TLS reports automatically from an IMAP mailbox: the address in the rua= of your DMARC and TLS-RPT records. Set host, port, user, password and folder (e.g. INBOX). Delete after: remove emails after processing. Interval in seconds; run on startup to sync once at start.', groups: [
-            { label: 'Enable', keys: ['dmarc_imap_enabled'] },
-            { label: 'Connection', keys: ['dmarc_imap_host', 'dmarc_imap_port', 'dmarc_imap_use_ssl', 'dmarc_imap_verify_ssl'] },
-            { label: 'Authentication', keys: ['dmarc_imap_user', 'dmarc_imap_password'] },
-            { label: 'Settings', keys: ['dmarc_imap_folder', 'dmarc_imap_delete_after', 'dmarc_imap_interval', 'dmarc_imap_run_on_startup', 'dmarc_imap_batch_size', 'dmarc_imap_scan_all_unseen'] }
+        id: 'maxmind', label: 'MaxMind', description: i18n.t('Set up GeoIP to show where IP addresses are located.'), groups: [
+            { label: i18n.t('Credentials'), keys: ['maxmind_account_id', 'maxmind_license_key'] },
+            { label: i18n.t('Status'), keys: [] }
         ]
     },
     {
-        id: 'maxmind', label: 'MaxMind', description: 'MaxMind GeoIP database configuration for IP geolocation. Account ID and License Key are required to download GeoLite2 databases. Status shows whether databases are configured and up to date.', groups: [
-            { label: 'Credentials', keys: ['maxmind_account_id', 'maxmind_license_key'] },
-            { label: 'Status', keys: [] }  // Status will be displayed separately, not as editable field
+        id: 'logs', label: i18n.t('Logs'), description: i18n.t('Choose which service logs to collect and how long to keep them.'), groups: [
+            { label: i18n.t('Enable'), keys: ['raw_logs_enabled'] },
+            { label: i18n.t('Collection'), keys: ['raw_logs_fetch_interval', 'raw_logs_fetch_count'] },
+            { label: i18n.t('Retention'), keys: ['raw_logs_retention_days', 'rate_limits_retention_days'] },
+            { label: i18n.t('Services'), keys: ['raw_logs_services'] }
         ]
     },
     {
-        id: 'logs', label: 'Logs', description: 'Live log viewer settings. Controls background collection of raw logs from mailcow services. Logs are stored in a separate database table and streamed via WebSocket to the Logs page. Adjust fetch interval and retention to balance freshness vs. storage usage.', groups: [
-            { label: 'Enable', keys: ['raw_logs_enabled'] },
-            { label: 'Fetch Settings', keys: ['raw_logs_fetch_interval', 'raw_logs_fetch_count'] },
-            { label: 'Retention', keys: ['raw_logs_retention_days', 'rate_limits_retention_days'] },
-            { label: 'Services', keys: ['raw_logs_services'] }
+        id: 'devices', label: i18n.t('Devices'), description: i18n.t('Choose how long to keep inactive devices.'), groups: [
+            { label: i18n.t('Retention'), keys: ['eas_devices_retention_days'] }
         ]
     },
     {
-        id: 'devices', label: 'Devices', description: 'The Devices page lists the phones and tablets that sync over ActiveSync. It reads the SOGo log through the mailcow API every minute.', groups: [
-            { label: 'Retention', keys: ['eas_devices_retention_days'] }
+        id: 'outbound', label: i18n.t('Outbound'), description: i18n.t('Choose what happens when outgoing mail cannot be delivered.'), groups: [
+            { label: i18n.t('Address blocking'), keys: ['suppression_rspamd_sync'], intro: i18n.t('Requires the Rspamd password and a read-write API key in Settings > mailcow.') },
+            { label: i18n.t('Automatic actions'), keys: ['suppression_enabled'], intro: i18n.t('Deleted mail is gone for good. The app does not tell the person who sent it.') },
+            { label: i18n.t('Permanent delivery failure'), choice: 'hard', needs: 'suppression_enabled',
+                keys: ['suppression_hard_bounce_action', 'suppression_auto_detect', 'suppression_hard_bounce_standard_codes', 'suppression_hard_bounce_excluded_codes'],
+                intro: i18n.t('The mail server has stopped trying to deliver this message to the failed address.') },
+            { label: i18n.t('Temporary delivery failure'), choice: 'soft', needs: 'suppression_enabled',
+                keys: ['queue_cleanup_enabled', 'queue_cleanup_block', 'suppression_soft_bounce_action', 'queue_cleanup_threshold_minutes', 'suppression_soft_bounce_threshold',
+                    'suppression_soft_bounce_standard_codes', 'suppression_soft_bounce_excluded_codes'],
+                intro: i18n.t('The mail server could not deliver the message yet. It keeps trying.') },
+            { label: i18n.t('Block duration'), needs: 'suppression_enabled suppression_rspamd_sync', keys: ['suppression_base_expiry_days', 'suppression_max_expiry_days'] },
+            { label: i18n.t('Domains to ignore'), needs: 'suppression_enabled', keys: ['suppression_whitelist_domains'] }
         ]
     },
     {
-        // Was spam_filter (Queue Management); the old address opens this one (router.js). Hidden while Suppressions is off
-        id: 'outbound', label: 'Outbound', description: 'Choose what happens when outgoing mail cannot be delivered. Blocked addresses are listed on Outbound > Suppressions.', groups: [
-            // The sync belongs to the list, not to the automatic handling: a list kept by hand syncs too
-            { label: 'Rspamd', keys: ['suppression_rspamd_sync'] },
-            { label: 'Automatic handling', keys: ['suppression_enabled'] },
-            // Reading the logs is set by the choices (settingsSyncBounce)
-            { label: 'Permanent delivery failure', choice: 'hard', needs: 'suppression_enabled', keys: ['suppression_hard_bounce_action', 'suppression_auto_detect'],
-                intro: 'The receiving server rejected the message permanently. (5.x.x)' },
-            { label: 'Temporary delivery failure', choice: 'soft', needs: 'suppression_enabled',
-                keys: ['queue_cleanup_enabled', 'queue_cleanup_block', 'suppression_soft_bounce_action', 'queue_cleanup_threshold_minutes', 'suppression_soft_bounce_threshold'],
-                intro: 'Postfix keeps the message and retries. (4.x.x)' },
-            // A block reaches Rspamd only through the sync: without it nothing is blocked
-            { label: 'How long to block', needs: 'suppression_enabled suppression_rspamd_sync', keys: ['suppression_base_expiry_days', 'suppression_max_expiry_days'] },
-            { label: 'Exceptions', needs: 'suppression_enabled', keys: ['suppression_whitelist_domains'] }
-        ]
-    },
-    {
-        id: 'quarantine', label: 'Quarantine', description: 'Quarantine auto-rules settings. Rules automatically release or delete quarantined emails based on sender, domain, recipient, or subject patterns. Requires a Read-Write API key.', groups: [
-            { label: 'Auto-Rules Scheduler', keys: ['quarantine_rules_max_actions', 'quarantine_rules_interval', 'quarantine_rules_log_retention_days'] }
+        id: 'quarantine', label: i18n.t('Quarantine'), description: i18n.t('Set how often Auto-Rules run and how many messages they can release or delete.'), groups: [
+            { label: i18n.t('Auto-Rules schedule'), keys: ['quarantine_rules_max_actions', 'quarantine_rules_interval', 'quarantine_rules_log_retention_days'] }
         ]
     }
 ];
 
-// Groups the Edit-configuration tabs into a vertical sidebar. Order here =
-// display order. A group with no visible tabs is omitted; any visible tab not
-// listed here falls into the last group automatically (so new tabs never
-// silently disappear).
 var SETTINGS_TAB_GROUPS = [
-    { label: 'General', tabs: ['features', 'application'] },
-    { label: 'mailcow', tabs: ['mailcow', 'fetch', 'correlation', 'logs'] },
-    { label: 'Alerts', tabs: ['notifications', 'smtp'] },
-    { label: 'Security', tabs: ['auth', 'agents', 'anomaly', 'smtp_abuse'] },
-    { label: 'Data', tabs: ['domains', 'dmarc', 'dmarc_imap', 'maxmind', 'blacklist', 'outbound', 'quarantine', 'devices', 'other'] }
+    { label: i18n.t('General'), tabs: ['features', 'application'] },
+    { label: 'mailcow', tabs: ['mailcow', 'fetch', 'logs'] },
+    { label: i18n.t('Alerts'), tabs: ['notifications', 'smtp'] },
+    { label: i18n.t('Security'), tabs: ['auth', 'users', 'agents', 'anomaly', 'smtp_abuse'] },
+    { label: i18n.t('Data'), tabs: ['domains', 'dmarc', 'dmarc_imap', 'maxmind', 'blacklist', 'outbound', 'quarantine', 'devices', 'other'] }
 ];
 
-// A stored secret shows as Stored with Replace and Remove; the hidden field
-// keeps the mask, which the save leaves untouched
 function settingsReplaceSecret(btn) {
     const box = btn.closest('.ui-set-secret');
     if (!box) return;
@@ -1142,7 +1664,7 @@ function settingsReplaceSecret(btn) {
     input.name = hidden.name;
     input.id = hidden.id;
     input.className = 'ui-input';
-    input.placeholder = 'New value';
+    input.placeholder = i18n.t('New value');
     input.autocomplete = 'new-password';
     box.replaceWith(input);
     input.focus();
@@ -1156,22 +1678,46 @@ function settingsRemoveSecret(btn) {
     const state = box.querySelector('.ui-set-secret-state');
     const removing = hidden.value === '********';
     hidden.value = removing ? '' : '********';
-    if (state) state.textContent = removing ? 'Removed when you save' : 'Stored';
+    if (state) state.textContent = removing ? i18n.t('Removed when you save') : i18n.t('Stored');
     box.classList.toggle('is-removing', removing);
-    btn.textContent = removing ? 'Keep' : 'Remove';
+    btn.textContent = removing ? i18n.t('Keep') : i18n.t('Remove');
     hidden.form && hidden.form.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-// Raw log services other pages read (/api/settings/info), collected whatever is ticked
+function settingsLockPasswordRemove(root, legacyAuth) {
+    const btn = root && root.querySelector('[data-needs-basic-off]');
+    const basic = root && root.querySelector('#edit-basic_auth_enabled');
+    if (!btn) return;
+    const on = !!basic && (basic.type === 'checkbox' ? basic.checked : basic.value === 'true');
+    const locked = on || legacyAuth === true;
+    if (locked && btn.closest('.is-removing')) settingsRemoveSecret(btn);
+    const why = on ? SETTINGS_PASSWORD_REMOVE_OFF : SETTINGS_PASSWORD_REMOVE_ENV;
+    btn.disabled = locked;
+    btn.title = locked ? why : '';
+    const note = root.querySelector('[data-remove-note]');
+    if (note) {
+        note.textContent = why;
+        note.classList.toggle('hidden', !locked);
+    }
+}
+
+function settingsGenerateSecret(btn) {
+    const field = btn.closest('.ui-set-field');
+    const replace = field && field.querySelector('.ui-set-secret button');
+    if (replace) settingsReplaceSecret(replace);
+    const input = field && field.querySelector('input[type="password"]');
+    if (!input) return;
+    input.value = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+}
+
 let settingsRawLogsRequired = {};
 
-// A setting's label, spelled from its key with the acronyms in capitals (SSL, IMAP, TLS, etc.).
-// Settings for both DMARC and TLS reports drop the DMARC_ prefix of their key (IMAP Host, Retention Days);
-// the DMARC-only ones (Insights) keep it
 function settingsFieldLabel(key) {
-    const labelKey = SETTINGS_LABEL_OVERRIDES[key] ? null
-        : /^dmarc_(imap_|retention_days$|manual_upload_enabled$|allow_report_delete$)/.test(key) ? key.slice('dmarc_'.length) : key;
-    const label = SETTINGS_LABEL_OVERRIDES[key] || labelKey.replace(/_/g, ' ').replace(/\b\w/g, function (l) { return l.toUpperCase(); });
+    if (SETTINGS_LABEL_OVERRIDES[key]) return SETTINGS_LABEL_OVERRIDES[key];
+    const labelKey = /^dmarc_(imap_|retention_days$|manual_upload_enabled$|allow_report_delete$)/.test(key) ? key.slice('dmarc_'.length) : key;
+    const label = labelKey.replace(/_/g, ' ').replace(/\b\w/g, function (l) { return l.toUpperCase(); });
     return label.replace(/\bSsl\b/gi, 'SSL').replace(/\bImap\b/gi, 'IMAP').replace(/\bTls\b/gi, 'TLS')
         .replace(/\bOauth\b/gi, 'OAuth').replace(/\bOidc\b/gi, 'OIDC').replace(/\bApi\b/gi, 'API')
         .replace(/\bUrl\b/gi, 'URL').replace(/\bIp\b/gi, 'IP').replace(/\bDns\b/gi, 'DNS')
@@ -1180,13 +1726,11 @@ function settingsFieldLabel(key) {
         .replace(/\bDb\b/gi, 'DB').replace(/\bRw\b/g, '(read-write)').replace(/^Mailcow\b/, 'mailcow');
 }
 
-// Settings sections that belong to a feature: they are hidden while it is off
 const SETTINGS_TAB_FEATURE_MAP = {
     'domains': 'domains',
     'blacklist': 'blacklist',
     'dmarc': 'dmarc',
     'dmarc_imap': 'dmarc',
-    // Not 'logs': the raw logs other pages read are fetched and kept by its settings either way
     'outbound': 'suppressions',
     'quarantine': 'quarantine',
     'devices': 'devices'
@@ -1197,8 +1741,6 @@ function settingsTabOff(tabId) {
     return !!(feature && window.disabledFeatures && window.disabledFeatures.includes(feature));
 }
 
-// Every setting with its label and section, for the search in the top bar. It
-// comes from the sections above, so the Settings page need not be open
 function settingsSearchIndex() {
     const items = [];
     SETTINGS_EDIT_TABS.forEach(function (tab) {
@@ -1213,9 +1755,8 @@ function settingsSearchIndex() {
 }
 
 function renderSettingsEditField(key, value, sensitiveKeys, description, envLocked, defaultValue) {
-    const keyAttr = escapeHtml(key); // setting names go into ids, names and data attributes
+    const keyAttr = escapeHtml(key);
     const LOCK = SETTINGS_LOCK_ICON;
-    // Special renderer for disabled_features - checkboxes for feature toggles
     if (key === 'disabled_features') {
         const disabledSet = new Set(
             (value || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
@@ -1225,7 +1766,7 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
         let html = `<div class="ui-set-wide ui-set-featurelist">`;
 
         if (isLocked) {
-            html += `<p class="ui-set-env">${LOCK} Set by ENV (DISABLED_FEATURES), change it there</p>`;
+            html += `<p class="ui-set-env">${LOCK} ${i18n.th('Set by ENV ({0}), change it there', 'DISABLED_FEATURES')}</p>`;
         }
 
         html += `<div class="ui-set-features">`;
@@ -1238,7 +1779,7 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
             html += `<label class="ui-feature ${isEnabled ? 'is-on' : 'is-off'}${isLocked ? ' is-locked' : ''}">
                 <input type="checkbox" ${checkedAttr} ${disabledAttr} class="ui-check"
                     onchange="updateDisabledFeaturesCheckbox('${feature.id}', this.checked, this)">
-                <span><b>${feature.label}</b><small>${feature.description}</small></span>
+                <span><b>${escapeHtml(feature.label)}</b><small>${escapeHtml(feature.description)}</small></span>
             </label>`;
         }
 
@@ -1249,21 +1790,18 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
         return html;
     }
 
-    // Special renderer for raw_logs_services: one row per service with a
-    // switch, like Features. A service another page reads says so on its row:
-    // it keeps coming in with the switch off, which the switch alone would hide.
     if (key === 'raw_logs_services') {
         const ALL_LOG_SERVICES = [
-            { id: 'postfix', label: 'Postfix', description: 'Mail sent and received (MTA)' },
-            { id: 'rspamd-history', label: 'Rspamd', description: 'Spam filter verdicts' },
-            { id: 'dovecot', label: 'Dovecot', description: 'IMAP and POP3 logins and mail delivery' },
-            { id: 'sogo', label: 'SOGo', description: 'Webmail, calendars, contacts and ActiveSync' },
-            { id: 'netfilter', label: 'Netfilter', description: 'Fail2ban bans and failed logins' },
-            { id: 'ratelimited', label: 'Ratelimited', description: 'Senders that hit a rate limit' },
-            { id: 'acme', label: 'ACME', description: 'TLS certificate renewals' },
-            { id: 'api', label: 'API', description: 'Requests to the mailcow API' },
-            { id: 'autodiscover', label: 'Autodiscover', description: 'Mail client setup requests' },
-            { id: 'watchdog', label: 'Watchdog', description: 'Container health checks' }
+            { id: 'postfix', label: 'Postfix', description: i18n.t('Mail sent and received (MTA)') },
+            { id: 'rspamd-history', label: 'Rspamd', description: i18n.t('Spam filter verdicts') },
+            { id: 'dovecot', label: 'Dovecot', description: i18n.t('IMAP and POP3 logins and mail delivery') },
+            { id: 'sogo', label: 'SOGo', description: i18n.t('Webmail, calendars, contacts and ActiveSync') },
+            { id: 'netfilter', label: 'Netfilter', description: i18n.t('Fail2ban bans and failed logins') },
+            { id: 'ratelimited', label: 'Ratelimited', description: i18n.t('Senders that hit a rate limit') },
+            { id: 'acme', label: 'ACME', description: i18n.t('TLS certificate renewals') },
+            { id: 'api', label: 'API', description: i18n.t('Requests to the mailcow API') },
+            { id: 'autodiscover', label: 'Autodiscover', description: i18n.t('Mail client setup requests') },
+            { id: 'watchdog', label: 'Watchdog', description: i18n.t('Container health checks') }
         ];
         const enabledServices = (value || '').split(',').map(function(s) { return s.trim().toLowerCase(); }).filter(Boolean);
         const all = enabledServices.includes('all');
@@ -1271,12 +1809,12 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
 
         let html = '<div class="ui-set-wide ui-set-featurelist">';
         if (description && description.trim()) html += '<p class="ui-set-desc">' + escapeHtml(description) + '</p>';
-        if (envLocked) html += '<p class="ui-set-env">' + LOCK + ' Set by ENV (RAW_LOGS_SERVICES), change it there</p>';
+        if (envLocked) html += '<p class="ui-set-env">' + LOCK + ' ' + i18n.th('Set by ENV ({0}), change it there', 'RAW_LOGS_SERVICES') + '</p>';
         html += '<div class="ui-set-features">';
         ALL_LOG_SERVICES.forEach(function(svc) {
             const on = all || enabledServices.includes(svc.id);
             const usedBy = settingsRawLogsRequired[svc.id];
-            const also = usedBy ? '<small class="ui-set-also">Always collected for ' + escapeHtml(usedBy.join(', ')) + '</small>' : '';
+            const also = usedBy ? '<small class="ui-set-also">' + escapeHtml(i18n.t('Always collected for {0}', usedBy.join(', '))) + '</small>' : '';
             html += '<label class="ui-feature ' + (on ? 'is-on' : 'is-off') + (envLocked ? ' is-locked' : '') + '">' +
                 '<input type="checkbox" class="raw-logs-service-cb ui-check" data-service="' + svc.id + '" ' + (on ? 'checked' : '') + ' ' + disabledAttr + '>' +
                 '<span><b>' + escapeHtml(svc.label) + '</b><small>' + escapeHtml(svc.description) + '</small>' + also + '</span></label>';
@@ -1292,14 +1830,13 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
     const displayVal = value === null || value === undefined ? '' : (isBool ? value : String(value));
     const label = settingsFieldLabel(key);
     const descHtml = (description && description.trim()) ? '<p class="ui-set-desc">' + escapeHtml(description) + '</p>' : '';
+    const help = SETTINGS_FIELD_HELP[key] ? uiHelp(label, SETTINGS_FIELD_HELP[key]) : '';
+    const fieldName = name => help ? '<div class="ui-set-name">' + name + help + '</div>' : name;
     const disabledAttr = envLocked ? 'disabled' : '';
     const envLockedHtml = '';
-    const labelLockIcon = envLocked ? ' <span class="ui-set-pill" title="Set by an environment variable, change it there">' + LOCK + ' Set by ENV</span>' : '';
+    const labelLockIcon = envLocked ? ' <span class="ui-set-pill" title="' + i18n.th('Set by an environment variable, change it there') + '">' + LOCK + ' ' + i18n.th('Set by ENV') + '</span>' : '';
 
-    // Determine if changed from default
     const hasDefault = defaultValue !== null && defaultValue !== undefined;
-    // User-specific settings: show plain "Clear" instead of "Reset to default" since
-    // these are inherently unique per deployment (credentials, feature toggles, connection details)
     const USER_SPECIFIC_KEYS = new Set([
         'mailcow_url', 'mailcow_api_key', 'mailcow_api_key_rw',
         'basic_auth_enabled', 'auth_username', 'auth_password',
@@ -1317,39 +1854,51 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
     ]);
     const isUserSpecific = USER_SPECIFIC_KEYS.has(key);
     const isChanged = hasDefault && !sensitive && !isUserSpecific && (function() {
-        // An empty time zone is UTC, the default
         if (key === 'tz') return (String(value || '').trim() || 'UTC') !== (String(defaultValue || '').trim() || 'UTC');
         if (isBool) return value !== defaultValue;
         if (isNum) return Number(value) !== Number(defaultValue);
         return String(value || '') !== String(defaultValue || '');
     })();
-    // A stored secret is not a changed setting: it gets a plain Clear and no marker
-    const isSensitiveChanged = false;
 
-    // Clear/Reset button HTML (not shown for env-locked fields)
     let clearBtnHtml = '';
     if (!envLocked) {
-        if (hasDefault && !isUserSpecific && (isChanged || isSensitiveChanged)) {
-            const defaultLabel = sensitive || String(defaultValue) === '' ? 'empty' : escapeHtml(String(defaultValue));
+        if (hasDefault && !isUserSpecific && isChanged) {
+            const defaultSegment = !isBool && (SETTINGS_SEGMENTED_OPTIONS[key] || []).find(([v]) => v === String(defaultValue));
+            const defaultLabel = defaultSegment ? escapeHtml(defaultSegment[1])
+                : sensitive || String(defaultValue) === '' ? i18n.th('empty') : escapeHtml(String(defaultValue));
             clearBtnHtml = '<button type="button" class="settings-clear-btn ui-set-clear is-reset" data-key="' + keyAttr + '" data-default="' + escapeHtml(String(defaultValue)) + '" data-sensitive="' + sensitive + '" data-isbool="' + isBool + '">' +
-                '↺ Reset to default' + (isBool ? ': ' + defaultLabel : ' (' + defaultLabel + ')') + '</button>';
+                (isBool ? i18n.th('Reset to default: {0}', i18n.markup(defaultLabel)) : i18n.th('Reset to default ({0})', i18n.markup(defaultLabel))) + '</button>';
         } else if (!isBool && String(displayVal).trim() !== '' && !(sensitive && displayVal === '') && !(hasDefault && !isUserSpecific && String(displayVal) === String(defaultValue))) {
             clearBtnHtml = '<button type="button" class="settings-clear-btn ui-set-clear" data-key="' + keyAttr + '" data-default="' + (hasDefault ? escapeHtml(String(defaultValue)) : '') + '" data-sensitive="' + sensitive + '" data-isbool="false">' +
-                '× Clear</button>';
+                i18n.th('Clear') + '</button>';
         }
     }
 
-    // A value that differs from its default is marked, so a changed setting stands out
-    const changed = (isChanged || isSensitiveChanged) && !envLocked ? ' is-changed' : '';
-    const changedPill = changed ? ' <span class="ui-set-pill is-changed" title="Differs from the default">Changed</span>' : '';
+    if (key === 'dmarc_imap_folder') {
+        const raw = value === null || value === undefined ? '' : String(value);
+        return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '">' + fieldName('<span class="ui-label" id="label-' + keyAttr + '">' + escapeHtml(label) + '</span>') +
+            descHtml +
+            (envLocked ? '<p class="ui-set-env">' + LOCK + ' ' + i18n.th('Set by ENV ({0}), change it there', 'DMARC_IMAP_FOLDER') + '</p>' : '') +
+            '<div class="ui-set-folders" role="group" aria-labelledby="label-' + keyAttr + '"><ul class="ui-set-folder-rows" data-folder-rows>' + settingsFolderRows(raw) + '</ul>' +
+            (envLocked ? '' : '<div><button type="button" class="ui-btn ui-btn-sm" onclick="settingsChooseFolders()">' + i18n.th('Choose folders') + '</button></div>') + '</div>' +
+            '<input type="hidden" id="edit-' + keyAttr + '" name="' + keyAttr + '" value="' + uiEntityAttr(raw) + '"' + (envLocked ? ' disabled' : '') + '>' +
+            clearBtnHtml + '</div>';
+    }
 
-    // A stored secret: say so, and offer Replace and Remove instead of a masked field
+    const changed = isChanged && !envLocked ? ' is-changed' : '';
+    const changedPill = changed ? ' <span class="ui-set-pill is-changed" title="' + i18n.th('Differs from the default') + '">' + i18n.th('Changed') + '</span>' : '';
+
+    const generateHtml = key === 'session_secret_key' && !envLocked
+        ? '<div><button type="button" class="ui-btn ui-btn-sm" onclick="settingsGenerateSecret(this)">' + escapeHtml(SETTINGS_GENERATE_KEY) + '</button></div>' : '';
+
     if (sensitive && displayVal === '********') {
-        return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '"><label class="ui-label">' + escapeHtml(label) + labelLockIcon + '</label>' + descHtml +
-            '<div class="ui-set-secret"><span class="ui-set-secret-state">' + (envLocked ? 'Stored in the environment' : 'Stored') + '</span>' +
-            (envLocked ? '' : '<button type="button" class="ui-btn ui-btn-sm" onclick="settingsReplaceSecret(this)">Replace</button>' +
-                '<button type="button" class="ui-btn ui-btn-sm" onclick="settingsRemoveSecret(this)">Remove</button>') +
-            '<input type="hidden" id="edit-' + keyAttr + '" name="' + keyAttr + '" value="********"' + (envLocked ? ' disabled' : '') + '></div></div>';
+        return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '">' + fieldName('<label class="ui-label">' + escapeHtml(label) + labelLockIcon + '</label>') + descHtml +
+            '<div class="ui-set-secret"><span class="ui-set-secret-state">' + (envLocked ? i18n.th('Stored in the environment') : i18n.th('Stored')) + '</span>' +
+            (envLocked ? '' : '<button type="button" class="ui-btn ui-btn-sm" onclick="settingsReplaceSecret(this)">' + i18n.th('Replace') + '</button>' +
+                '<button type="button" class="ui-btn ui-btn-sm" onclick="settingsRemoveSecret(this)"' + (key === 'auth_password' ? ' data-needs-basic-off' : '') + '>' + i18n.th('Remove') + '</button>') +
+            '<input type="hidden" id="edit-' + keyAttr + '" name="' + keyAttr + '" value="********"' + (envLocked ? ' disabled' : '') + '></div>' +
+            (key === 'auth_password' && !envLocked ? '<small class="ui-muted hidden" data-remove-note>' + escapeHtml(SETTINGS_PASSWORD_REMOVE_OFF) + '</small>' : '') +
+            generateHtml + '</div>';
     }
 
     const segments = SETTINGS_SEGMENTED_OPTIONS[key];
@@ -1358,84 +1907,110 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
         const buttons = segments.map(([v, text]) =>
             '<button type="button" data-value="' + escapeHtml(v) + '" aria-pressed="' + (v === current) + '" ' + disabledAttr +
             ' onclick="settingsPickSegment(this)">' + escapeHtml(text) + '</button>').join('');
-        // Changed marker and Reset as for every other field; Reset names the default option (Off)
-        const defaultOption = segments.find(([v]) => v === String(defaultValue));
-        const segClearHtml = clearBtnHtml && defaultOption
-            ? clearBtnHtml.replace(/\(([^()]*)\)<\/button>$/, '(' + escapeHtml(defaultOption[1]) + ')</button>')
-            : clearBtnHtml;
-        return '<div class="ui-set-field ui-set-seg' + (envLocked ? ' is-locked' : '') + changed + '"><span class="ui-label" id="label-' + keyAttr + '">' + escapeHtml(label) + labelLockIcon + changedPill + '</span>' +
+        return '<div class="ui-set-field ui-set-seg' + (envLocked ? ' is-locked' : '') + changed + '">' + fieldName('<span class="ui-label" id="label-' + keyAttr + '">' + escapeHtml(label) + labelLockIcon + changedPill + '</span>') +
             descHtml +
             '<div class="ui-seg" role="group" aria-labelledby="label-' + keyAttr + '">' + buttons + '</div>' +
             '<input type="hidden" id="edit-' + keyAttr + '" name="' + keyAttr + '" value="' + escapeHtml(current) + '"' + (envLocked ? ' disabled' : '') + '>' +
-            segClearHtml + '</div>';
+            clearBtnHtml + '</div>';
     }
 
     if (isBool) {
-        // The whole row toggles, like a Features row: the row is the label (so its text is phrasing content)
         const asSpan = html => html.replace(/^<p /, '<span ').replace(/<\/p>$/, '</span>');
-        return '<div class="ui-set-bool' + (envLocked ? ' is-locked' : (isChanged ? ' is-changed' : '')) + '">' +
-            '<label for="edit-' + keyAttr + '" class="ui-set-bool-main">' +
-            '<input type="checkbox" id="edit-' + keyAttr + '" name="' + keyAttr + '" ' + (displayVal ? 'checked' : '') + ' ' + disabledAttr + ' class="ui-check">' +
-            '<span class="ui-set-bool-text"><span class="ui-set-bool-label">' + escapeHtml(label) + labelLockIcon + (envLocked ? '' : (isChanged ? ' <span class="ui-set-pill is-changed" title="Differs from the default">Changed</span>' : '')) + '</span>' + asSpan(descHtml) + asSpan(envLockedHtml) + '</span></label>' +
+        const boolName = escapeHtml(label) + labelLockIcon + (envLocked ? '' : (isChanged ? ' <span class="ui-set-pill is-changed" title="' + i18n.th('Differs from the default') + '">' + i18n.th('Changed') + '</span>' : ''));
+        const boolBox = '<input type="checkbox" id="edit-' + keyAttr + '" name="' + keyAttr + '" ' + (displayVal ? 'checked' : '') + ' ' + disabledAttr + ' class="ui-check">';
+        const boolRow = help
+            ? '<div class="ui-set-bool-main">' + boolBox + '<div class="ui-set-bool-text">' +
+                fieldName('<label for="edit-' + keyAttr + '" class="ui-set-bool-label">' + boolName + '</label>') + descHtml + '</div></div>'
+            : '<label for="edit-' + keyAttr + '" class="ui-set-bool-main">' + boolBox +
+                '<span class="ui-set-bool-text"><span class="ui-set-bool-label">' + boolName + '</span>' + asSpan(descHtml) + asSpan(envLockedHtml) + '</span></label>';
+        return '<div class="ui-set-bool' + (envLocked ? ' is-locked' : (isChanged ? ' is-changed' : '')) + '">' + boolRow +
             clearBtnHtml + '</div>';
     }
 
     const zones = key === 'tz' ? settingsTimeZoneNames() : [];
     if (zones.length) {
         const current = String(displayVal).trim();
-        // A name the server or this browser does not know: the app runs in UTC until it is fixed
         const unknown = current !== '' && (!settingsTimeZoneKnown(current)
             || (typeof appTimezoneStatus !== 'undefined' && appTimezoneStatus.valid === false && appTimezoneStatus.configured === current));
         const names = current && !zones.includes(current) ? [current, ...zones] : zones;
-        // A long list, so a picker with a search (utils.js, uiPicker); the hidden field holds the value.
-        // Each zone shows its offset from UTC at its end
-        const options = [{ value: '', label: SETTINGS_TZ_NOT_SET }, ...names.map(name => ({ value: name, label: name + (name === current && unknown ? ' (unknown)' : '') }))]
+        const options = [{ value: '', label: SETTINGS_TZ_NOT_SET }, ...names.map(name => ({ value: name, label: name === current && unknown ? i18n.t('{0} (unknown)', name) : name }))]
             .map(o => ({ ...o, hint: settingsZoneOffset(o.value) || undefined, selected: o.value === current, onclick: 'settingsPickZone(this)' }));
         const picker = uiPicker({
-            id: 'settings-' + key, label, value: settingsZoneButton(current), options, search: 'Search time zones',
+            id: 'settings-' + key, label, value: settingsZoneButton(current), options, search: i18n.t('Search time zones'),
             field: true, labelledBy: 'label-' + keyAttr, disabled: envLocked
         });
-        // The description already says to pick the server's zone; only a name the app cannot use needs a word more
         const note = unknown
-            ? '<small class="ui-text-warn" role="status" data-zone-note>' + escapeHtml(`"${current}" is not a known time zone, so the app uses UTC. `) +
-                (envLocked ? 'Fix TZ in the environment.' : 'Pick a time zone from the list.') + '</small>'
+            ? '<small class="ui-text-warn" role="status" data-zone-note>' + escapeHtml(envLocked
+                ? i18n.t('"{0}" is not a known time zone, so the app uses UTC. Fix TZ in the environment.', current)
+                : i18n.t('"{0}" is not a known time zone, so the app uses UTC. Pick a time zone from the list.', current)) + '</small>'
             : '';
-        return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '"><span class="ui-label" id="label-' + keyAttr + '">' + escapeHtml(label) + labelLockIcon + changedPill + '</span>' +
+        return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '">' + fieldName('<span class="ui-label" id="label-' + keyAttr + '">' + escapeHtml(label) + labelLockIcon + changedPill + '</span>') +
             descHtml + picker +
             '<input type="hidden" id="edit-' + keyAttr + '" name="' + keyAttr + '" value="' + escapeHtml(current) + '" data-saved="' + escapeHtml(current) + '"' + (envLocked ? ' disabled' : '') + '>' +
             note + clearBtnHtml + '</div>';
     }
 
-    // Dropdown for fields with predefined options
-    const fieldOptions = SETTINGS_FIELD_OPTIONS[key];
-    if (fieldOptions) {
+    const listedOptions = SETTINGS_FIELD_OPTIONS[key];
+    if (listedOptions) {
         let optionsHtml = '';
+        const current = key === 'log_level' ? settingsLogLevel(displayVal) : String(displayVal);
+        const fieldOptions = key === 'app_language' && !listedOptions.some(opt => opt.value === current)
+            ? [{ value: current, label: i18n.t('{0} (not available, English is used)', current) }, ...listedOptions]
+            : listedOptions;
         fieldOptions.forEach(function(opt) {
-            const selected = String(displayVal) === opt.value ? 'selected' : '';
+            const selected = current === opt.value ? 'selected' : '';
             optionsHtml += '<option value="' + escapeHtml(opt.value) + '" ' + selected + '>' + escapeHtml(opt.label) + '</option>';
         });
-        return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '"><label for="edit-' + keyAttr + '" class="ui-label">' + escapeHtml(label) + labelLockIcon + changedPill + '</label>' +
+        return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '">' + fieldName('<label for="edit-' + keyAttr + '" class="ui-label">' + escapeHtml(label) + labelLockIcon + changedPill + '</label>') +
             descHtml +
             '<select id="edit-' + keyAttr + '" name="' + keyAttr + '" ' + disabledAttr + ' class="ui-select' + changed + '">' +
             optionsHtml + '</select>' +
-            (key === 'time_format' ? '<small class="ui-muted" id="settings-format-example" aria-live="polite"></small>' : '') +
             clearBtnHtml +
             envLockedHtml + '</div>';
     }
 
     const inputType = sensitive ? 'password' : (isNum ? 'number' : 'text');
-    const placeholder = envLocked ? 'Set by ENV' : (sensitive ? 'Not set' : '');
+    const placeholder = envLocked ? i18n.t('Set by ENV') : (sensitive ? i18n.t('Not set') : '');
     const valAttr = (isBool ? '' : displayVal);
-    return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '"><label for="edit-' + keyAttr + '" class="ui-label">' + escapeHtml(label) + labelLockIcon + changedPill + '</label>' +
+    return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '">' + fieldName('<label for="edit-' + keyAttr + '" class="ui-label">' + escapeHtml(label) + labelLockIcon + changedPill + '</label>') +
         descHtml +
         '<input type="' + inputType + '" id="edit-' + keyAttr + '" name="' + keyAttr + '" value="' + escapeHtml(valAttr) + '" placeholder="' + escapeHtml(placeholder) + '" ' + disabledAttr + ' class="ui-input' + changed + '">' +
-        clearBtnHtml +
+        generateHtml + clearBtnHtml +
         envLockedHtml + '</div>';
 }
 
-// Before a save: every changed field must hold a value it accepts (a number in a
-// number field, at least its minimum). The first one that does not is opened in
-// its section, marked, and says what is wrong under it; nothing is sent
+const SETTINGS_OAUTH2_TESTED_KEYS = ['oauth2_issuer_url', 'oauth2_use_oidc_discovery', 'oauth2_authorization_url',
+    'oauth2_token_url', 'oauth2_userinfo_url', 'oauth2_client_id', 'oauth2_client_secret', 'oauth2_redirect_uri', 'oauth2_scopes'];
+
+function settingsNeedsSignInTest(payload, data) {
+    const locked = new Set(data.env_locked_keys || []);
+    const onBefore = key => data.editable_config[key] === true || (data.configuration && data.configuration[key] === true);
+    const onAfter = key => (key in payload && !locked.has(key)) ? payload[key] === true : onBefore(key);
+    const legacy = data.legacy_auth_enabled === true;
+    const usableName = name => !!String(name || '').trim() && !String(name).includes(':');
+    const nameBefore = data.editable_config.auth_username;
+    const nameAfter = ('auth_username' in payload && !locked.has('auth_username')) ? payload.auth_username : nameBefore;
+    if (!onAfter('oauth2_enabled')) return false;
+    if (!onBefore('oauth2_enabled')) return true;
+    if ((onAfter('basic_auth_enabled') || legacy) && usableName(nameAfter)) return false;
+    return ((onBefore('basic_auth_enabled') || legacy) && usableName(nameBefore))
+        || SETTINGS_OAUTH2_TESTED_KEYS.some(key => key in payload && !locked.has(key));
+}
+
+function settingsChangedValues(form, config, initialValues, fieldValue) {
+    const payload = {};
+    for (const key of Object.keys(config)) {
+        const el = form.querySelector('[name="' + CSS.escape(key) + '"]');
+        if (!el || (initialValues.has(key) && initialValues.get(key) === fieldValue(el))) continue;
+        if (el.type === 'checkbox') {
+            payload[key] = el.checked;
+        } else if (!(SETTINGS_SENSITIVE_KEYS.includes(key) && el.value === '********')) {
+            payload[key] = typeof config[key] === 'number' ? (el.value === '' ? 0 : Number(el.value)) : el.value;
+        }
+    }
+    return payload;
+}
+
 function settingsCheckFields(form, initialValues, fieldValue) {
     form.querySelectorAll('[aria-invalid="true"]').forEach(el => el.removeAttribute('aria-invalid'));
     form.querySelectorAll('.ui-set-invalid').forEach(el => el.remove());
@@ -1445,7 +2020,6 @@ function settingsCheckFields(form, initialValues, fieldValue) {
         if (name && initialValues.has(name) && initialValues.get(name) === fieldValue(el)) return false;
         return !el.checkValidity();
     });
-    // A value shown twice (a mirror of one setting) is named once, where it can be edited
     const usable = el => !el.closest('[inert]') && el.getClientRects().length > 0;
     const keyOf = el => el.name || el.dataset.mirror;
     const named = bad.filter((el, i) => {
@@ -1462,9 +2036,8 @@ function settingsCheckFields(form, initialValues, fieldValue) {
         const note = document.createElement('small');
         note.className = 'ui-set-invalid ui-text-fail';
         note.id = `${el.id || el.name}-invalid`;
-        note.textContent = el.validationMessage || 'This value is not valid.';
+        note.textContent = el.validationMessage || i18n.t('This value is not valid.');
         el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'), note.id].filter(Boolean).join(' '));
-        // Under the field's line, not inside a sentence the field is part of
         const line = el.closest('.ui-set-choice-opt, .ui-set-field, .ui-set-bool, .ui-set-wide');
         if (line) line.appendChild(note);
         else el.insertAdjacentElement('afterend', note);
@@ -1474,17 +2047,18 @@ function settingsCheckFields(form, initialValues, fieldValue) {
         }, { once: true });
     });
     const first = bad[0];
-    // Its section opens first, so the field can take the focus
     const panel = first.closest('[id^="settings-tab-panel-"]');
     if (panel && panel.classList.contains('hidden')) {
         const tab = form.closest('#settings-content')?.querySelector(`.settings-edit-tab[data-tab="${panel.id.replace('settings-tab-panel-', '')}"]`);
         if (tab) tab.click();
     }
-    first.focus({ preventScroll: true });   // Settings' own area scrolls, not the app frame (scrollIntoView can pan a phone's window)
+    for (let fold = first.closest('details:not([open])'); fold; fold = fold.parentElement.closest('details:not([open])')) fold.open = true;
+    first.focus({ preventScroll: true });
     { let area = first.parentElement; while (area && !(area.scrollHeight > area.clientHeight && /auto|scroll/.test(getComputedStyle(area).overflowY))) area = area.parentElement; if (area) area.scrollTop += first.getBoundingClientRect().top - area.getBoundingClientRect().top - area.clientHeight / 2; }
     const label = first.closest('.ui-set-field, .ui-set-bool, .ui-set-wide')?.querySelector('.ui-label');
-    const name = label ? label.textContent.replace(/\s+/g, ' ').trim() : 'A field';
-    showToast(bad.length === 1 ? `${name}: ${first.validationMessage}` : `${bad.length} fields need a valid value, starting with ${name}`, 'error');
+    const name = label ? label.textContent.replace(/\s+/g, ' ').trim() : i18n.t('A field');
+    showToast(bad.length === 1 ? i18n.t('{0}: {1}', name, first.validationMessage)
+        : i18n.tn(bad.length, '{0} field needs a valid value, starting with {1}', '{0} fields need a valid value, starting with {1}', bad.length, name), 'error');
     return false;
 }
 
@@ -1497,21 +2071,19 @@ async function loadSettings() {
         return;
     }
 
-    loading.classList.remove('hidden');
+    uiLoadingShow(loading);
     content.classList.add('hidden');
 
     try {
-        // Load settings info first (most important)
         const settingsResponse = await authenticatedFetch('/api/settings/info');
 
         if (!settingsResponse.ok) {
-            throw new Error(`HTTP ${settingsResponse.status}`);
+            throw await responseError(settingsResponse);
         }
 
         const data = await settingsResponse.json();
         settingsRawLogsRequired = data.raw_logs_required || {};
 
-        // Always fetch GET /api/settings so we have the UI-edit flag and editable_config (in case /info omits them or env just enabled)
         try {
             const editableRes = await authenticatedFetch('/api/settings');
             if (editableRes.ok) {
@@ -1521,28 +2093,18 @@ async function loadSettings() {
                 if (editableData.default_config) data.default_config = editableData.default_config;
                 if (editableData.settings_migrated !== undefined) data.settings_migrated = editableData.settings_migrated;
                 if (editableData.env_locked_keys) data.env_locked_keys = editableData.env_locked_keys;
-                data.legacy_auth_enabled = editableData.legacy_auth_enabled === true;
+                data.legacy_auth_enabled = data.legacy_auth_enabled === true || editableData.legacy_auth_enabled === true;
             }
         } catch (e) {
             console.warn('Could not load editable settings:', e);
         }
 
-        // Use cached version info if available to show page immediately
-        if (versionInfoCache.app_version) {
-            data.app_version = versionInfoCache.app_version;
-        }
-        if (versionInfoCache.version_info) {
-            data.version_info = versionInfoCache.version_info;
-        }
-
-        // Render settings immediately with cached or default data
         renderSettings(content, data);
 
         loading.classList.add('hidden');
         content.classList.remove('hidden');
         showSettingsToastAfterReload();
 
-        // Load app info and version status in parallel (non-blocking)
         (async () => {
             try {
                 const [appInfoResponse, versionResponse] = await Promise.all([
@@ -1553,28 +2115,14 @@ async function loadSettings() {
                 const appInfo = appInfoResponse.ok ? await appInfoResponse.json() : null;
                 const versionInfo = versionResponse.ok ? await versionResponse.json() : null;
 
-                // Update cache
                 if (appInfo) {
                     versionInfoCache.app_version = appInfo.version;
                 }
                 if (versionInfo) {
                     versionInfoCache.version_info = versionInfo;
                 }
-
-                // Update UI with fresh data
-                if ((appInfo || versionInfo) && !uiUnsavedCount({ route: 'settings', reload: true })) {
-                    const currentData = { ...data };
-                    if (appInfo) {
-                        currentData.app_version = appInfo.version;
-                    }
-                    if (versionInfo) {
-                        currentData.version_info = versionInfo;
-                    }
-                    renderSettings(content, currentData);
-                }
             } catch (error) {
                 console.error('Failed to load version info:', error);
-                // Page is already shown, so just log the error
             }
         })();
 
@@ -1582,32 +2130,30 @@ async function loadSettings() {
         console.error('Failed to load settings:', error);
         loading.innerHTML = `
             <div class="ui-empty">
-                <p class="ui-text-fail">Failed to load settings</p>
-                <p>${escapeHtml(error.message)}</p>
+                <p class="ui-text-fail">${i18n.th('Could not load settings.')}</p>
+                <p>${escapeHtml(uiErrorText(error))}</p>
+                <p><button type="button" class="ui-btn ui-btn-sm" onclick="loadSettings()">${i18n.th('Try again')}</button></p>
             </div>
         `;
     }
 }
 
-// The latest version, its state and the update note, by id
 function renderLatestVersionState(versionInfo) {
-    // The server answers "unknown" when GitHub could not be reached
-    if (versionInfo.latest_version === 'unknown') return `Not known ${uiTag('Check failed', 'warn')}`;
-    const tag = versionInfo.update_available ? uiTag('Update Available', 'ok')
-        : versionInfo.latest_version ? uiTag('Up to Date', 'info') : '';
-    return `${versionInfo.latest_version ? `v${escapeHtml(versionInfo.latest_version)}` : 'Checking...'} ${tag}`;
+    if (versionInfo.latest_version === 'unknown') return `${i18n.th('Not known')} ${uiTag(i18n.t('Check failed'), 'warn')}`;
+    const tag = versionInfo.update_available ? uiTag(i18n.t('Update available'), 'ok')
+        : versionInfo.latest_version ? uiTag(i18n.t('Up to date'), 'info') : '';
+    return `${versionInfo.latest_version ? `v${escapeHtml(versionInfo.latest_version)}` : i18n.th('Checking...')} ${tag}`;
 }
 
 function renderUpdateNote(versionInfo) {
     if (!versionInfo.update_available) return '';
     return `
         <div class="ui-alert ui-alert-info ui-set-update">
-            <span class="ui-alert-bar"></span>
             <div class="ui-alert-text">
-                <div class="ui-alert-title"><b>Update available!</b></div>
-                <p>A new version (v${escapeHtml(versionInfo.latest_version)}) is available on GitHub.</p>
+                <div class="ui-alert-title"><b>${i18n.th('Update available!')}</b></div>
+                <p>${i18n.th('A new version (v{0}) is available on GitHub.', i18n.markup(escapeHtml(versionInfo.latest_version)))}</p>
                 ${versionInfo.changelog ? `<div class="update-changelog-content markdown-body ui-set-changelog"></div>` : ''}
-                <a href="https://github.com/ShlomiPorush/mailcow-logs-viewer/releases/latest" target="_blank" rel="noopener noreferrer" class="ui-link">View release notes →</a>
+                <a href="https://github.com/ShlomiPorush/mailcow-logs-viewer/releases/latest" target="_blank" rel="noopener noreferrer" class="ui-link">${i18n.th('View release notes')}</a>
             </div>
         </div>`;
 }
@@ -1616,7 +2162,7 @@ function updateVersionInfoUI(versionInfo) {
     const latest = document.getElementById('settings-latest-version');
     if (latest) latest.innerHTML = renderLatestVersionState(versionInfo);
     const checked = document.getElementById('settings-version-checked');
-    if (checked) checked.textContent = versionInfo.last_checked ? `Last checked: ${formatDate(versionInfo.last_checked)}` : '';
+    if (checked) checked.textContent = versionInfo.last_checked ? i18n.t('Last checked: {0}', formatDate(versionInfo.last_checked)) : '';
     const note = document.getElementById('settings-update-note');
     if (note) {
         note.innerHTML = renderUpdateNote(versionInfo);
@@ -1630,49 +2176,38 @@ function updateVersionInfoUI(versionInfo) {
 
 function renderSettings(content, data) {
     const config = data.configuration || {};
-    const appVersion = data.app_version || 'Unknown';
-    const versionInfo = data.version_info || {};
 
-    // Sync MaxMind status: backend DB is the source of truth.
-    // Frontend cache only bridges the gap between a validate click and next full reload.
-    if (config.maxmind_status !== null && config.maxmind_status !== undefined) {
-        // Backend returned a persisted result from DB - use it
-        _cachedMaxMindStatus = config.maxmind_status;
-    } else if (_cachedMaxMindStatus) {
-        // Backend returned null (never checked) but we just validated in this session - show it
-        config.maxmind_status = _cachedMaxMindStatus;
-    }
-
-    const kv = (label, value, cls = '') => `<div class="ui-kv"><span>${label}</span><b class="${cls}">${value}</b></div>`;
+    const kv =(label, value, cls = '') => `<div class="ui-kv"><span>${label}</span><b class="${cls}">${value}</b></div>`;
     const readOnlyFacts = [
-        ['Fetch Interval', `${escapeHtml(String(config.fetch_interval || 0))} seconds`],
-        ['Fetch Count (Postfix)', `${escapeHtml(String(config.fetch_count_postfix || config.fetch_count || 0))} per request`],
-        ['Fetch Count (Rspamd)', `${escapeHtml(String(config.fetch_count_rspamd || config.fetch_count || 0))} per request`],
-        ['Fetch Count (Netfilter)', `${escapeHtml(String(config.fetch_count_netfilter || config.fetch_count || 0))} per request`],
-        ['Max Pages per Cycle', `${escapeHtml(String(config.fetch_max_pages || 50))}`],
-        ['Retention', `${escapeHtml(String(config.retention_days || 0))} days`],
-        ['Max Correlation Age', `${escapeHtml(String(config.max_correlation_age_minutes || 10))} minutes`],
-        ['Correlation Check', `${escapeHtml(String(config.correlation_check_interval || 120))} seconds`],
-        ['Timezone', escapeHtml(config.timezone || 'N/A')],
-        ['Date Format', escapeHtml(config.date_format || 'browser')],
-        ['Time Format', escapeHtml(config.time_format || '24h')],
-        ['Log Level', escapeHtml(config.log_level || 'INFO')],
-        ['Blacklist', config.blacklist_enabled ? `Enabled (${escapeHtml(String(config.blacklist_count))} emails)` : 'Disabled'],
-        ['Scheduler Workers', `${escapeHtml(String(config.scheduler_workers || 4))}`],
+        [i18n.th('Fetch interval'), i18n.th('{0} seconds', i18n.markup(escapeHtml(String(config.fetch_interval || 0))))],
+        [i18n.th('Postfix logs per request'), i18n.th('{0} per request', i18n.markup(escapeHtml(String(config.fetch_count_postfix || config.fetch_count || 0))))],
+        [i18n.th('Rspamd logs per request'), i18n.th('{0} per request', i18n.markup(escapeHtml(String(config.fetch_count_rspamd || config.fetch_count || 0))))],
+        [i18n.th('Netfilter logs per request'), i18n.th('{0} per request', i18n.markup(escapeHtml(String(config.fetch_count_netfilter || config.fetch_count || 0))))],
+        [i18n.th('Maximum pages per fetch'), `${escapeHtml(String(config.fetch_max_pages || 50))}`],
+        [i18n.th('Retention'), i18n.th('{0} days', i18n.markup(escapeHtml(String(config.retention_days || 0))))],
+        [i18n.th('Stop linking after'), i18n.th('{0} minutes', i18n.markup(escapeHtml(String(config.max_correlation_age_minutes || 10))))],
+        [i18n.th('Check for links every'), i18n.th('{0} seconds', i18n.markup(escapeHtml(String(config.correlation_check_interval || 120))))],
+        [i18n.th('Time zone'), escapeHtml(config.timezone || i18n.t('N/A'))],
+        [i18n.th('Date format'), escapeHtml(config.date_format || 'browser')],
+        [i18n.th('Time format'), escapeHtml(config.time_format || '24h')],
+        [i18n.th('System language'), escapeHtml(settingsLanguageName(config.app_language))],
+        [i18n.th('Log level'), escapeHtml(settingsLogLevel(config.log_level))],
+        [i18n.th('Excluded email addresses'), config.blacklist_enabled ? i18n.th('Enabled ({0} addresses)', i18n.markup(escapeHtml(String(config.blacklist_count)))) : i18n.th('Disabled')],
+        [i18n.th('Background job workers'), `${escapeHtml(String(config.scheduler_workers || 4))}`],
     ];
 
     const editing = !!(data.settings_edit_via_ui_enabled && data.editable_config);
     content.innerHTML = `
-        ${!data.settings_edit_via_ui_enabled ? `<div class="ui-list-note ui-flush">${uiLocked('Editing settings is off',
-            'These values come from the environment and are shown read-only. To change them here, set <code>SETTINGS_EDIT_VIA_UI_ENABLED=true</code> in <code>.env</code> and run <code>docker compose up -d</code>. A restart does not read <code>.env</code> again.', '')}</div>` : ''}
+        ${!data.settings_edit_via_ui_enabled ? `<div class="ui-list-note ui-flush">${uiLocked(i18n.t('Editing settings is off'),
+            i18n.th('To edit settings here, set {0} in {1} and run {2}.', i18n.markup('<code>SETTINGS_EDIT_VIA_UI_ENABLED=true</code>'), i18n.markup('<code>.env</code>'), i18n.markup('<code>docker compose up -d</code>')), '')}</div>` : ''}
 
         ${!data.settings_edit_via_ui_enabled ? `
         <section class="ui-panel">
-            <div class="ui-panel-head">Runtime</div>
+            <div class="ui-panel-head">${i18n.th('Runtime')}</div>
             <div class="ui-md-ids ui-set-facts">
                 ${readOnlyFacts.map(([label, value]) => `<div class="ui-md-fact"><span>${label}</span><div>${value}</div></div>`).join('')}
-                ${Object.keys(CREDENTIAL_CHECKS).map(name => `<div class="ui-md-fact"><span>${CREDENTIAL_CHECKS[name].label}</span>${credentialCheckFact(name, config[name + '_status'], '')}</div>`).join('')}
-                <div class="ui-md-fact"><span>MaxMind Status</span>
+                ${Object.keys(CREDENTIAL_CHECKS).map(name => `<div class="ui-md-fact"><span>${escapeHtml(CREDENTIAL_CHECKS[name].label)}</span>${credentialCheckFact(name, config[name + '_status'], '')}</div>`).join('')}
+                <div class="ui-md-fact"><span>${i18n.th('MaxMind status')}</span>
                     <div class="ui-chip-row">
                         <span id="maxmind-license-status">${renderMaxMindStatus(data.configuration.maxmind_status)}</span>
                         ${data.geoip_configuration ? renderGeoIPDbStatus(data.geoip_configuration) : ''}
@@ -1690,27 +2225,21 @@ function renderSettings(content, data) {
             const allAssignedKeys = new Set(SETTINGS_EDIT_TABS.flatMap(function (t) { return (t.groups || []).flatMap(function (g) { return g.keys; }); }));
             const configKeys = Object.keys(data.editable_config);
             const otherKeys = configKeys.filter(function (k) { return !allAssignedKeys.has(k); });
-            const tabs = otherKeys.length ? SETTINGS_EDIT_TABS.concat([{ id: 'other', label: 'Other', groups: [{ label: 'Settings', keys: otherKeys }] }]) : SETTINGS_EDIT_TABS;
+            const tabs = otherKeys.length ? SETTINGS_EDIT_TABS.concat([{ id: 'other', label: i18n.t('Other'), groups: [{ label: i18n.t('Settings'), keys: otherKeys }] }]) : SETTINGS_EDIT_TABS;
 
-            // Hide tabs for disabled features
             const filteredTabs = tabs.filter(function (tab) { return !settingsTabOff(tab.id); });
 
-            // A tab is shown only if it's feature-enabled (already in filteredTabs)
-            // AND has at least one editable key (maxmind is the exception - it
-            // shows status even with no editable keys).
             const tabById = {};
             filteredTabs.forEach(function (t) { tabById[t.id] = t; });
             const isTabVisible = function (tab) {
                 if (!tab) return false;
-                if (tab.id === 'maxmind') return true;
+                if (tab.id === 'maxmind' || tab.id === 'users') return true;
                 return (tab.groups || [])
                     .flatMap(function (g) { return g.keys; })
                     .some(function (k) { return data.editable_config[k] !== undefined; });
             };
             const visibleIds = filteredTabs.filter(isTabVisible).map(function (t) { return t.id; });
 
-            // Group the visible tabs. Groups with none are dropped; any visible
-            // tab not assigned to a group is appended to the last group.
             const grouped = SETTINGS_TAB_GROUPS.map(function (g) {
                 return { label: g.label, tabs: g.tabs.filter(function (id) { return visibleIds.indexOf(id) !== -1; }) };
             });
@@ -1721,11 +2250,8 @@ function renderSettings(content, data) {
             }
             const firstVisibleId = visibleIds.length ? visibleIds[0] : null;
 
-            // Mobile: a single sticky category picker instead of the long list.
-            // It stays visible while scrolling, so switching category never
-            // means scrolling back to the top.
             let mobileNavHtml = '<div class="settings-mobile-nav">'
-                + '<label for="settings-tab-select" class="sr-only">Settings category</label>'
+                + '<label for="settings-tab-select" class="sr-only">' + i18n.th('Settings category') + '</label>'
                 + '<select id="settings-tab-select" class="ui-select">';
             grouped.forEach(function (group) {
                 if (!group.tabs.length) return;
@@ -1740,15 +2266,13 @@ function renderSettings(content, data) {
             });
             mobileNavHtml += '</select></div>';
 
-            // Desktop: grouped category sidebar (the search in the top bar finds a setting)
-            let navHtml = '<nav class="settings-edit-nav" aria-label="Settings categories">';
+            let navHtml = '<nav class="settings-edit-nav" aria-label="' + i18n.th('Settings categories') + '">';
             grouped.forEach(function (group) {
                 if (!group.tabs.length) return;
                 navHtml += '<div class="ui-set-navgroup"><p>' + escapeHtml(group.label) + '</p><div>';
                 group.tabs.forEach(function (id) {
                     const tab = tabById[id];
                     if (!tab) return;
-                    // The open category is marked with aria-current (styled in ui.css like the main navigation)
                     const active = id === firstVisibleId ? ' aria-current="true"' : '';
                     navHtml += '<button type="button" class="settings-edit-tab"' + active + ' data-tab="' + id + '">' + escapeHtml(tab.label) + '</button>';
                 });
@@ -1756,64 +2280,54 @@ function renderSettings(content, data) {
             });
             navHtml += '</nav>';
 
-            // Mobile picker sits above the layout so it can stick to the top;
-            // on desktop the sidebar sits beside the content.
             let tabsHtml = '';
             filteredTabs.forEach(function (tab, idx) {
                 const allKeysInTab = (tab.groups || []).flatMap(function (g) { return g.keys; });
                 const keysInTab = allKeysInTab.filter(function (k) { return data.editable_config[k] !== undefined; });
-                // Show tab if it has keys OR if it's maxmind tab (which shows status)
-                if (keysInTab.length === 0 && tab.id !== 'maxmind') return;
-                // The visible panel is the one matching the active sidebar item
+                if (keysInTab.length === 0 && tab.id !== 'maxmind' && tab.id !== 'users') return;
                 const hidden = ' hidden';
                 const desc = '<h2 class="ui-set-title">' + escapeHtml(tab.label) + '</h2>' + (tab.description ? '<p class="ui-set-tabdesc">' + escapeHtml(tab.description) + '</p>' : '');
                 tabsHtml += '<div id="settings-tab-panel-' + tab.id + '" class="settings-edit-panel' + hidden + '">' + desc;
 
-                // A small grid of facts at the top of a tab: SMTP, DMARC & TLS IMAP and MaxMind status
                 const statusBlock = function (facts) {
-                    return '<section class="ui-panel ui-set-group"><h3 class="ui-set-group-title">Status</h3><div class="ui-md-ids ui-set-facts">'
-                        + facts.map(function (f) { return '<div class="ui-md-fact"><span>' + f[0] + '</span><div class="ui-chip-row">' + f[1] + '</div></div>'; }).join('')
+                    return '<section class="ui-panel ui-set-group"><h3 class="ui-set-group-title">' + i18n.th('Status') + '</h3><div class="ui-md-ids ui-set-facts">'
+                        + facts.map(function (f) { return '<div class="ui-md-fact"><span>' + escapeHtml(f[0]) + '</span><div class="ui-chip-row">' + f[1] + '</div></div>'; }).join('')
                         + '</div></section>';
                 };
-                const onOff = function (on, offTone) { return on ? uiTag('Enabled', 'ok') : uiTag('Disabled', offTone || ''); };
+                const onOff = function (on, offTone) { return on ? uiTag(i18n.t('Enabled'), 'ok') : uiTag(i18n.t('Disabled'), offTone || ''); };
 
-                // The Mailcow tab says whether mailcow accepts the Read-Write key and Rspamd its password
                 if (tab.id === 'mailcow') {
-                    tabsHtml += '<section class="ui-panel ui-set-group"><h3 class="ui-set-group-title">Status</h3><div class="ui-md-ids ui-set-facts">'
+                    tabsHtml += '<section class="ui-panel ui-set-group"><h3 class="ui-set-group-title">' + i18n.th('Status') + '</h3><div class="ui-md-ids ui-set-facts">'
                         + Object.keys(CREDENTIAL_CHECKS).map(function (name) {
-                            return '<div class="ui-md-fact"><span>' + CREDENTIAL_CHECKS[name].label + '</span>' + credentialCheckFact(name, config[name + '_status'], '-tab') + '</div>';
+                            return '<div class="ui-md-fact"><span>' + escapeHtml(CREDENTIAL_CHECKS[name].label) + '</span>' + credentialCheckFact(name, config[name + '_status'], '-tab') + '</div>';
                         }).join('')
                         + '</div></section>';
                 }
 
-                // Special handling for SMTP tab - add Global SMTP Configuration
                 if (tab.id === 'smtp' && data.smtp_configuration) {
-                    const facts = [['SMTP Enabled', onOff(data.smtp_configuration.enabled) + '<button type="button" onclick="testSmtpConnection()" class="ui-btn ui-btn-sm">Test SMTP</button>']];
+                    const facts = [[i18n.t('Email delivery'), onOff(data.smtp_configuration.enabled) + '<button type="button" onclick="testSmtpConnection()" class="ui-btn ui-btn-sm">' + i18n.th('Send test email') + '</button>']];
                     if (data.smtp_configuration.enabled) {
-                        facts.push(['Server', '<span class="ui-mono">' + escapeHtml(data.smtp_configuration.host) + ':' + escapeHtml(data.smtp_configuration.port) + '</span>']);
-                        facts.push(['Admin Email', '<span class="ui-mono">' + escapeHtml(data.smtp_configuration.admin_email || 'N/A') + '</span>']);
+                        facts.push([i18n.t('Server'), '<span class="ui-mono">' + escapeHtml(data.smtp_configuration.host) + ':' + escapeHtml(data.smtp_configuration.port) + '</span>']);
+                        facts.push([i18n.t('Admin email'), '<span class="ui-mono">' + escapeHtml(data.smtp_configuration.admin_email || i18n.t('N/A')) + '</span>']);
                     }
                     tabsHtml += statusBlock(facts);
                 }
 
-                // Notifications tab - channel manager (rendered by notifications.js)
                 if (tab.id === 'notifications') {
                     tabsHtml += '<section id="notification-channels-panel" class="ui-panel ui-set-channels"></section>';
                 }
 
-                // Special handling for the DMARC & TLS IMAP tab - add the report management facts
                 if (tab.id === 'dmarc_imap' && data.dmarc_configuration) {
                     const facts = [
-                        ['IMAP Auto-Import', onOff(data.dmarc_configuration.imap_sync_enabled) + '<button type="button" onclick="testImapConnection()" class="ui-btn ui-btn-sm">Test IMAP</button>'],
-                        ['Manual Upload', onOff(data.dmarc_configuration.manual_upload_enabled, 'fail')]
+                        [i18n.t('Automatic report import'), onOff(data.dmarc_configuration.imap_sync_enabled) + '<button type="button" onclick="testImapConnection()" class="ui-btn ui-btn-sm">' + i18n.th('Test IMAP connection') + '</button>'],
+                        [i18n.t('Report uploads'), onOff(data.dmarc_configuration.manual_upload_enabled, 'fail')]
                     ];
                     if (data.dmarc_configuration.imap_sync_enabled) {
-                        facts.push(['IMAP Server', '<span class="ui-mono">' + escapeHtml(data.dmarc_configuration.imap_host || 'N/A') + '</span>']);
+                        facts.push([i18n.t('IMAP server'), '<span class="ui-mono">' + escapeHtml(data.dmarc_configuration.imap_host || i18n.t('N/A')) + '</span>']);
                     }
                     tabsHtml += statusBlock(facts);
                 }
 
-                // Special handling for MaxMind tab
                 if (tab.id === 'maxmind') {
                     const geoipCfg = data.geoip_configuration || {};
                     const dbs = geoipCfg.databases || {};
@@ -1821,19 +2335,17 @@ function renderSettings(content, data) {
                     const asnDb = dbs.ASN || {};
                     const dbLine = function (name, db) {
                         return db.available
-                            ? '<span>' + name + ': ' + escapeHtml(String(db.size_mb)) + 'MB <small class="ui-muted">(' + escapeHtml(String(db.age_days)) + 'd old)</small></span>'
-                            : '<span class="ui-muted">' + name + ': Not installed</span>';
+                            ? '<span>' + i18n.th('{0}: {1}MB', name, i18n.markup(escapeHtml(String(db.size_mb)))) + ' <small class="ui-muted">' + i18n.th('({0}d old)', i18n.markup(escapeHtml(String(db.age_days)))) + '</small></span>'
+                            : '<span class="ui-muted">' + i18n.th('{0}: Not installed', name) + '</span>';
                     };
                     tabsHtml += statusBlock([
-                        ['License', '<span id="maxmind-license-status-tab">' + renderMaxMindStatus(data.configuration.maxmind_status) + '</span>'
+                        [i18n.t('License'), '<span id="maxmind-license-status-tab">' + renderMaxMindStatus(data.configuration.maxmind_status) + '</span>'
                             + maxmindValidateButton(data.geoip_configuration)],
-                        ['Database Health', '<span id="geoip-db-status" class="ui-chip-row">' + (renderGeoIPDbStatus(geoipCfg) || '<span class="ui-muted">Not configured</span>') + '</span>'],
-                        ['Databases', (cityDb.available || asnDb.available) ? dbLine('City', cityDb) + dbLine('ASN', asnDb) : '<span class="ui-muted">Not installed</span>']
+                        [i18n.t('Database status'), '<span id="geoip-db-status" class="ui-chip-row">' + (renderGeoIPDbStatus(geoipCfg) || '<span class="ui-muted">' + i18n.th('Not configured') + '</span>') + '</span>'],
+                        [i18n.t('Databases'), (cityDb.available || asnDb.available) ? dbLine('City', cityDb) + dbLine('ASN', asnDb) : '<span class="ui-muted">' + i18n.th('Not installed') + '</span>']
                     ]);
                 }
 
-                // Groups are separated by a rule so a long tab reads as a few
-                // small sections instead of one dense wall of fields.
                 let renderedGroups = 0;
                 (tab.groups || []).forEach(function (group) {
                     const groupKeys = group.keys.filter(function (k) { return data.editable_config[k] !== undefined; });
@@ -1841,7 +2353,8 @@ function renderSettings(content, data) {
                     renderedGroups++;
                     tabsHtml += '<section class="ui-panel ui-set-group"' + (group.needs ? ' data-needs="' + escapeHtml(group.needs) + '"' : '') + '><h3 class="ui-set-group-title">' + escapeHtml(group.label) + '</h3>' +
                         (group.intro ? '<p class="ui-set-desc ui-set-group-intro">' + escapeHtml(group.intro) + '</p>' : '') + '<div class="ui-set-grid">';
-                    if (group.choice) tabsHtml += settingsBounceChoice(group.choice, data.editable_config, envLockedKeys, defaults);
+                    if (group.choice) tabsHtml += settingsBounceChoice(group.choice, data.editable_config, envLockedKeys, defaults)
+                        + settingsBounceCodes(group.choice, data.editable_config, envLockedKeys, defaults);
                     else groupKeys.forEach(function (key) {
                         tabsHtml += renderSettingsEditField(key, data.editable_config[key], sensitiveKeys, SETTINGS_FIELD_DESCRIPTIONS[key] || '', envLockedKeys.has(key), defaults[key]);
                     });
@@ -1850,23 +2363,19 @@ function renderSettings(content, data) {
                 tabsHtml += '</div>';
             });
             return mobileNavHtml + `
-        <!-- Edit Configuration (only when SETTINGS_EDIT_VIA_UI_ENABLED) -->
         <div class="settings-edit-layout ui-set-edit">
             ${navHtml}
-            <div class="settings-edit-content">
+            <div class="settings-edit-content" data-keep-scroll>
                 ${!data.settings_migrated ? `<div class="ui-set-actions" id="settings-edit-actions">
-                    <button type="button" id="settings-import-env-btn" class="ui-btn ui-btn-primary">Migrate Settings from ENV</button>
-                    <p class="ui-set-migrate-note">Click once to copy your current configuration into the database. After that you can edit the fields below and save.</p>
+                    <button type="button" id="settings-import-env-btn" class="ui-btn ui-btn-primary">${i18n.th('Migrate Settings from ENV')}</button>
+                    <p class="ui-set-migrate-note">${i18n.th('Copy your current configuration to the database to start editing settings here.')}</p>
                 </div>` : ''}
                 <form id="settings-edit-form" class="ui-set-form">
-                    <!-- Until the first migration nothing can be saved, so the fields stay
-                         read-only instead of accepting edits that would be lost -->
                     <fieldset class="ui-set-fieldset"${data.settings_migrated ? '' : ' disabled'}>
                     ` + tabsHtml + `
                     </fieldset>
                 </form>
-                <!-- Connected agents (agents.js) under the Agents section. Outside the form:
-                     its buttons act at once, and the fieldset above is disabled until migration -->
+                <div class="hidden" data-tab-extra="users"><div id="users-panel" class="ui-agent-sections"></div></div>
                 <div class="hidden" data-tab-extra="agents"><div id="agents-panel" class="ui-agent-sections"></div></div>
             </div>
         </div>
@@ -1876,45 +2385,42 @@ function renderSettings(content, data) {
 
         ${!data.settings_edit_via_ui_enabled ? `
         <div class="ui-dash-grid ui-status-pair">
-            <!-- Global SMTP Configuration -->
             <section class="ui-panel">
-                <div class="ui-panel-head">Global SMTP Configuration
-                    <button type="button" onclick="testSmtpConnection()" class="ui-btn ui-btn-sm ui-head-actions">Test SMTP</button></div>
-                <div class="ui-kv"><span>SMTP Enabled</span><b>${data.smtp_configuration?.enabled ? uiTag('Enabled', 'ok') : uiTag('Disabled', '')}</b></div>
+                <div class="ui-panel-head">${i18n.th('SMTP configuration')}
+                    <button type="button" onclick="testSmtpConnection()" class="ui-btn ui-btn-sm ui-head-actions">${i18n.th('Send test email')}</button></div>
+                <div class="ui-kv"><span>${i18n.th('Email delivery')}</span><b>${data.smtp_configuration?.enabled ? uiTag(i18n.t('Enabled'), 'ok') : uiTag(i18n.t('Disabled'), '')}</b></div>
                 ${data.smtp_configuration?.enabled ? `
-                <div class="ui-kv"><span>Server</span><b class="ui-mono ui-kv-small">${escapeHtml(String(data.smtp_configuration.host))}:${escapeHtml(String(data.smtp_configuration.port))}</b></div>
-                <div class="ui-kv"><span>Admin Email</span><b class="ui-mono ui-kv-small">${escapeHtml(data.smtp_configuration.admin_email || 'N/A')}</b></div>
+                <div class="ui-kv"><span>${i18n.th('Server')}</span><b class="ui-mono ui-kv-small">${escapeHtml(String(data.smtp_configuration.host))}:${escapeHtml(String(data.smtp_configuration.port))}</b></div>
+                <div class="ui-kv"><span>${i18n.th('Admin email')}</span><b class="ui-mono ui-kv-small">${escapeHtml(data.smtp_configuration.admin_email || i18n.t('N/A'))}</b></div>
                 ` : ''}
             </section>
 
-            <!-- DMARC & TLS report management -->
             <section class="ui-panel">
-                <div class="ui-panel-head">DMARC &amp; TLS Reports
-                    <button type="button" onclick="testImapConnection()" class="ui-btn ui-btn-sm ui-head-actions">Test IMAP</button></div>
-                <div class="ui-kv"><span>IMAP Auto-Import</span><b>${data.dmarc_configuration?.imap_sync_enabled ? uiTag('Enabled', 'ok') : uiTag('Disabled', '')}</b></div>
-                <div class="ui-kv"><span>Manual Upload</span><b>${data.dmarc_configuration?.manual_upload_enabled ? uiTag('Enabled', 'ok') : uiTag('Disabled', 'fail')}</b></div>
-                ${data.dmarc_configuration?.imap_sync_enabled ? `<div class="ui-kv"><span>IMAP Server</span><b class="ui-mono ui-kv-small">${escapeHtml(data.dmarc_configuration.imap_host || 'N/A')}</b></div>` : ''}
+                <div class="ui-panel-head">${i18n.th('DMARC & TLS reports')}
+                    <button type="button" onclick="testImapConnection()" class="ui-btn ui-btn-sm ui-head-actions">${i18n.th('Test IMAP connection')}</button></div>
+                <div class="ui-kv"><span>${i18n.th('Automatic report import')}</span><b>${data.dmarc_configuration?.imap_sync_enabled ? uiTag(i18n.t('Enabled'), 'ok') : uiTag(i18n.t('Disabled'), '')}</b></div>
+                <div class="ui-kv"><span>${i18n.th('Report uploads')}</span><b>${data.dmarc_configuration?.manual_upload_enabled ? uiTag(i18n.t('Enabled'), 'ok') : uiTag(i18n.t('Disabled'), 'fail')}</b></div>
+                ${data.dmarc_configuration?.imap_sync_enabled ? `<div class="ui-kv"><span>${i18n.th('IMAP server')}</span><b class="ui-mono ui-kv-small">${escapeHtml(data.dmarc_configuration.imap_host || i18n.t('N/A'))}</b></div>` : ''}
             </section>
         </div>
 
-        <!-- Connected agents (agents.js): managed here even while editing settings is off -->
+        <div id="users-panel" class="ui-agent-sections"></div>
         <div id="agents-panel" class="ui-agent-sections"></div>
         ` : ''}
     `;
 
+    if (typeof loadUsersPanel === 'function') {
+        loadUsersPanel();
+    }
     if (typeof loadAgentsPanel === 'function') {
         loadAgentsPanel();
     }
 
-    // Edit configuration: form submit, Import from ENV, and tab switching
     if (data.settings_edit_via_ui_enabled && data.editable_config) {
-        // Notification destinations are managed outside the settings form
         if (typeof loadNotificationChannels === 'function') {
             loadNotificationChannels();
         }
 
-        // Switching is shared by the desktop sidebar and the mobile picker, so
-        // the two can never disagree about which category is open.
         const switchSettingsTab = function (tabId, scrollToTop) {
             settingsTab = tabId;
             if (typeof routerSyncSubpage === 'function') routerSyncSubpage('settings', tabId);
@@ -1928,7 +2434,6 @@ function renderSettings(content, data) {
             });
             const panel = content.querySelector('#settings-tab-panel-' + tabId);
             if (panel) panel.classList.remove('hidden');
-            // Parts of a section that live outside the form (Agents)
             content.querySelectorAll('[data-tab-extra]').forEach(function (extra) {
                 extra.classList.toggle('hidden', extra.getAttribute('data-tab-extra') !== tabId);
             });
@@ -1936,11 +2441,7 @@ function renderSettings(content, data) {
             const select = content.querySelector('#settings-tab-select');
             if (select && select.value !== tabId) select.value = tabId;
 
-            // A newly opened category starts at its top, not where the last one was scrolled to
             if (scrollToTop && window.matchMedia('(max-width: 1023px)').matches) {
-                // On mobile, bring the sticky picker back to the top of the viewport.
-                // Scroll the page's own area only: scrollIntoView also scrolled the
-                // app frame, which hid the top bar
                 const anchor = content.querySelector('.settings-mobile-nav');
                 let scroller = anchor && anchor.parentElement;
                 while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
@@ -1949,7 +2450,6 @@ function renderSettings(content, data) {
                     if (target < scroller.scrollTop) scroller.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
                 }
             } else if (scrollToTop) {
-                // On a wide screen the categories scroll in their own column beside the sidebar
                 const column = content.querySelector('.settings-edit-content');
                 if (column && column.scrollTop > 0) column.scrollTo({ top: 0 });
             }
@@ -1961,7 +2461,6 @@ function renderSettings(content, data) {
             });
         });
 
-        // The section the address names (/settings/notifications), or the first one
         window.settingsShowTab = id => switchSettingsTab(id, false);
         const firstTabBtn = content.querySelector('.settings-edit-tab');
         settingsFirstTab = firstTabBtn ? firstTabBtn.getAttribute('data-tab') : null;
@@ -1981,7 +2480,6 @@ function renderSettings(content, data) {
             });
         }
 
-        // Clear/Reset button handlers
         content.querySelectorAll('.settings-clear-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 const key = btn.getAttribute('data-key');
@@ -1994,25 +2492,21 @@ function renderSettings(content, data) {
                     el.checked = defaultVal === 'true';
                 } else if (isSensitive) {
                     el.value = '';
-                    el.type = 'text'; // Show cleared field
+                    el.type = 'text';
                 } else {
                     el.value = defaultVal || '';
-                    // A segmented control shows the value with its pressed button
                     const seg = el.parentElement && el.parentElement.querySelector('.ui-seg');
                     if (seg) seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-value') === el.value)));
-                    // So does the Time Zone picker
                     if (key === 'tz') settingsShowZone(el);
+                    if (key === 'dmarc_imap_folder') settingsShowFolders(el);
                 }
-                // The field is back at its default, so it is no longer marked as changed
                 const parent = el.closest('.ui-set-bool, .ui-set-field');
                 if (parent) parent.classList.remove('is-changed');
                 el.classList.remove('is-changed');
-                // Remove the clear button itself
                 btn.remove();
             });
         });
 
-        // Raw Logs Services checkboxes - sync checked values to hidden input
         content.querySelectorAll('.raw-logs-service-cb').forEach(function(cb) {
             cb.addEventListener('change', function() {
                 const allCbs = content.querySelectorAll('.raw-logs-service-cb');
@@ -2028,11 +2522,13 @@ function renderSettings(content, data) {
         const form = content.querySelector('#settings-edit-form');
         const importBtn = content.querySelector('#settings-import-env-btn');
 
-        // Unsaved changes: compare every field with the value it loaded with. The
-        // bounce choices' radios (data-choice) only set other fields, so they are not counted
         const fieldValue = el => el.type === 'checkbox' ? String(el.checked) : el.value;
         const initialValues = new Map();
         if (form) form.querySelectorAll('[name]:not([data-choice])').forEach(el => initialValues.set(el.name, fieldValue(el)));
+        settingsFieldUnsaved = name => {
+            const el = form && form.querySelector('[name="' + CSS.escape(name) + '"]');
+            return !!el && initialValues.has(name) && initialValues.get(name) !== fieldValue(el);
+        };
         const updateDirty = () => {
             if (!form) return;
             const dirty = new Set();
@@ -2040,14 +2536,12 @@ function renderSettings(content, data) {
                 if (initialValues.has(el.name) && initialValues.get(el.name) !== fieldValue(el)) dirty.add(el.name);
             });
             uiSaveBarUpdate('settings-savebar', dirty.size);
-            // Mark the sections that hold a change
             content.querySelectorAll('.settings-edit-tab').forEach(tabBtn => {
                 const panel = content.querySelector('#settings-tab-panel-' + tabBtn.getAttribute('data-tab'));
                 const has = !!panel && [...panel.querySelectorAll('[name]')].some(el => dirty.has(el.name));
                 tabBtn.classList.toggle('has-changes', has);
             });
         };
-        // Leaving Settings drops what is not saved; moving between its sections keeps it
         uiUnsavedRegister('settings', {
             count: () => {
                 if (!form || !form.isConnected || !form.getClientRects().length) return 0;
@@ -2062,14 +2556,21 @@ function renderSettings(content, data) {
         if (form) {
             form.addEventListener('input', updateDirty);
             form.addEventListener('change', updateDirty);
-            // An Outbound choice says when it needs the read-write key, and
-            // whether it differs from the default, also after typing in its number fields
             const showChoices = () => content.querySelectorAll('.ui-set-choice').forEach(settingsShowChoice);
             showChoices();
             form.addEventListener('input', showChoices);
-            settingsShowFormatExample(content);
-            form.addEventListener('change', () => settingsShowFormatExample(content));
+            content.querySelectorAll('.ui-set-codes').forEach(settingsShowCodes);
+            const followStandard = () => content.querySelectorAll('.ui-set-codes').forEach(box => {
+                if (String(settingsStandardOn(box)) !== box.dataset.standard) settingsShowCodes(box);
+            });
+            form.addEventListener('change', followStandard);
+            form.addEventListener('input', followStandard);
+            settingsShowCodesNeeds();
+            form.addEventListener('change', settingsShowCodesNeeds);
+            form.addEventListener('input', settingsShowCodesNeeds);
+            settingsLoadCodesSeen(content);
             settingsShowNeeds(content);
+            settingsLockPasswordRemove(content, data.legacy_auth_enabled);
             settingsApplySync(false);
             settingsSuggestAgentUrl(content, true);
             settingsLockAgentAccess(content, false, data.legacy_auth_enabled);
@@ -2078,63 +2579,50 @@ function renderSettings(content, data) {
                 if (event.target && ['edit-basic_auth_enabled', 'edit-oauth2_enabled'].includes(event.target.id)) settingsLockAgentAccess(content, true, data.legacy_auth_enabled);
                 settingsSuggestAgentUrl(content, !!event.target && event.target.id === 'edit-agent_access_enabled');
                 settingsShowNeeds(content);
+                settingsLockPasswordRemove(content, data.legacy_auth_enabled);
             });
             form.addEventListener('input', () => settingsSuggestAgentUrl(content, false));
-            // Clearing and resetting change a field without an input event
-            content.querySelectorAll('.settings-clear-btn').forEach(btn => btn.addEventListener('click', () => setTimeout(() => { updateDirty(); settingsShowNeeds(content); settingsShowFormatExample(content); settingsSuggestAgentUrl(content, false); })));
+            content.querySelectorAll('.settings-clear-btn').forEach(btn => btn.addEventListener('click', () => setTimeout(() => { updateDirty(); settingsShowNeeds(content); settingsLockPasswordRemove(content, data.legacy_auth_enabled); settingsSuggestAgentUrl(content, false); content.querySelectorAll('.ui-set-codes').forEach(settingsShowCodes); })));
         }
 
         if (form) {
-            // The fields are checked here, so a problem is named under its field (not in a browser bubble)
             form.noValidate = true;
-            form.onsubmit = async (e) => {
+            form.onsubmit = (e) => {
                 e.preventDefault();
+                return uiOnce('settings-save', () => settingsSubmit());
+            };
+            const settingsSubmit = async () => {
                 if (!settingsCheckFields(form, initialValues, fieldValue)) return;
-                const payload = {};
-                const sensitiveKeys = SETTINGS_SENSITIVE_KEYS;
-                for (const key of Object.keys(data.editable_config)) {
-                    const el = form.querySelector('[name="' + CSS.escape(key) + '"]');
-                    if (!el) continue;
-                    if (el.type === 'checkbox') {
-                        payload[key] = el.checked;
-                    } else {
-                        const val = el.value;
-                        // For sensitive keys: skip only if still masked (unchanged), send empty string if cleared
-                        if (sensitiveKeys.includes(key) && val === '********') continue;
-                        if (typeof data.editable_config[key] === 'number') payload[key] = val === '' ? 0 : Number(val);
-                        else payload[key] = val === '' ? '' : val;
-                    }
-                }
+                const payload = settingsChangedValues(form, data.editable_config, initialValues, fieldValue);
 
-                // ── Basic Auth lockout prevention ──────────────────────────
-                // Detect if basic_auth_enabled is being turned ON
                 const wasBasicAuthEnabled = data.editable_config.basic_auth_enabled === true ||
                     (data.configuration && data.configuration.basic_auth_enabled === true);
                 const isEnablingBasicAuth = payload.basic_auth_enabled === true && !wasBasicAuthEnabled;
 
                 if (isEnablingBasicAuth) {
-                    // Check that password is set (not empty and not masked-unchanged)
                     const passwordEl = form.querySelector('[name="auth_password"]');
                     const passwordVal = passwordEl ? passwordEl.value : '';
                     if (!passwordVal || passwordVal === '********' && !data.editable_config.auth_password) {
-                        showToast('Cannot enable Basic Auth without a password. Please set a password first.', 'error');
+                        showToast(i18n.t('Set a password before enabling Basic Auth.'), 'error');
                         return;
                     }
 
-                    // Show verification modal and wait for user input
                     const verified = await showBasicAuthVerifyModal();
-                    if (!verified) return; // User cancelled
+                    if (!verified) return;
 
-                    // Add verification credentials to payload
                     payload.verify_username = verified.username;
                     payload.verify_password = verified.password;
                 }
-                // ──────────────────────────────────────────────────────────
 
-                // ── Feature disable confirmation ─────────────────────────
-                // Detect if any features are being newly disabled
-                const PURGEABLE_FEATURES = ['netfilter', 'domains', 'dmarc', 'mailbox-stats', 'logs', 'blacklist', 'suppressions', 'quarantine', 'devices'];
-                // Rate Limits has no purge call, but the save itself deletes its reset history
+                if (settingsNeedsSignInTest(payload, data)) {
+                    const providerEl = form.querySelector('[name="oauth2_provider_name"]');
+                    const provider = (providerEl && providerEl.value.trim()) || i18n.t('your provider');
+                    const testId = await showOAuth2VerifyModal(payload, provider);
+                    if (!testId) return;
+                    payload.verify_oauth2_test = testId;
+                }
+
+                const PURGEABLE_FEATURES = ['netfilter', 'domains', 'dmarc', 'mailbox-stats', 'logs', 'blacklist', 'quarantine', 'devices'];
                 const CONFIRM_FEATURES = [...PURGEABLE_FEATURES, 'rate-limits'];
                 let newlyDisabledFeatures = [];
                 let featuresChanged = false;
@@ -2148,16 +2636,13 @@ function renderSettings(content, data) {
                     newlyDisabledFeatures = [...newDisabled].filter(f => !oldDisabled.has(f));
                     featuresChanged = newlyDisabledFeatures.length > 0 || [...oldDisabled].some(f => !newDisabled.has(f));
 
-                    // Show confirmation modal if any feature with stored data is being disabled
                     const confirmNewlyDisabled = newlyDisabledFeatures.filter(f => CONFIRM_FEATURES.includes(f));
                     if (confirmNewlyDisabled.length > 0) {
                         const confirmed = await showFeatureDisableConfirmModal(confirmNewlyDisabled);
-                        if (!confirmed) return; // User cancelled
+                        if (!confirmed) return;
                     }
                 }
-                // ──────────────────────────────────────────────────────────
 
-                // The app's Rspamd blocks when the sync goes off or on
                 const newDisabledSet = new Set('disabled_features' in payload
                     ? (payload.disabled_features || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
                     : (window.disabledFeatures || []).map(s => s.trim().toLowerCase()));
@@ -2168,11 +2653,11 @@ function renderSettings(content, data) {
                         const res = await authenticatedFetch('/api/suppressions/start-fresh', { method: 'POST' });
                         if (!res.ok) {
                             const body = await res.json().catch(() => ({}));
-                            showToast(`Sync with Rspamd is still off. ${settingsErrorText(body, res.statusText)}`, 'error');
+                            showToast(i18n.t('Sync with Rspamd is still off. {0}', settingsErrorText(res, body)), 'error');
                             return;
                         }
                     } catch (freshErr) {
-                        showToast(`Sync with Rspamd is still off. Rspamd could not be reached: ${freshErr.message || freshErr}`, 'error');
+                        showToast(i18n.t('Sync with Rspamd is still off: {0}', uiErrorText(freshErr)), 'error');
                         return;
                     }
                 }
@@ -2181,135 +2666,93 @@ function renderSettings(content, data) {
                     uiSaveBarBusy('settings-savebar', true);
                     const res = await authenticatedFetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
                     if (!res.ok) {
-                        const err = await res.json().catch(() => ({}));
-                        throw new Error(uiApiErrorText(err, res.statusText));
+                        throw await responseError(res);
                     }
                     const saved = await res.json().catch(() => ({}));
-                    // Saved: these values are the new start, so a reload asks nothing about them
                     form.querySelectorAll('[name]:not([data-choice])').forEach(el => initialValues.set(el.name, fieldValue(el)));
                     uiSaveBarBusy('settings-savebar', false);
-                    // A new or changed Read-Write key or Rspamd password is checked right away;
-                    // a failure is the answer to show, so it wins over a success
                     let checkToast = null;
                     for (const name of Object.keys(CREDENTIAL_CHECKS)) {
                         if (!saved[name + '_changed']) continue;
                         const toast = await validateCredential(name);
                         if (toast && !(checkToast && checkToast[1] === 'error')) checkToast = toast;
                     }
-                    // What happened to the app's Rspamd blocks is the answer to show for this save
                     let rspamdToast;
                     try {
                         rspamdToast = await settingsRspamdAfterSave(rspamdPlan, saved);
                     } catch (rspamdErr) {
-                        rspamdToast = [`Settings saved, but Rspamd could not be reached: ${rspamdErr.message || rspamdErr}`, 'error'];
+                        rspamdToast = [i18n.t('Settings saved, but Rspamd could not be reached: {0}', uiErrorText(rspamdErr)), 'error'];
                     }
                     if (rspamdToast && !(checkToast && checkToast[1] === 'error')) checkToast = rspamdToast;
-                    // The list of Suppressions (or a sync) turned off could not be deleted yet:
-                    // the sweep the save started tries again
-                    if (saved.feature_data_errors && saved.feature_data_errors['suppressions']) {
-                        const listText = 'The saved suppression list could not be deleted yet. It is tried again in a few minutes.';
-                        checkToast = checkToast && checkToast[1] === 'error'
-                            ? [`${checkToast[0]} ${listText}`, 'error'] : [`Settings saved, but the saved suppression list could not be deleted yet. It is tried again in a few minutes.`, 'error'];
-                    }
                     if (checkToast) showToast(...checkToast);
                     if (isEnablingBasicAuth) {
-                        showToast('Basic Auth enabled successfully! You will need to log in on your next visit.', 'success');
+                        showToast(i18n.t('Basic Auth enabled.'), 'success');
                     }
                     
-                    // Detect if MaxMind credentials were changed - show setup modal
                     const _maxmindChanged = ('maxmind_account_id' in payload || 'maxmind_license_key' in payload);
-                    if (_maxmindChanged) _cachedMaxMindStatus = null; // Clear stale validation cache
                     const _maxmindHasValues = (payload.maxmind_license_key && payload.maxmind_license_key !== '' && payload.maxmind_license_key !== '********');
-                    // The rest of the app reads features, title, logo, sign-in and the mailcow
-                    // address once, when the page loads: a change to one of them reloads it.
-                    // Any other save refreshes Settings in place.
                     const shellChanged = SETTINGS_READ_AT_PAGE_LOAD.some(key =>
                         key in payload && String(payload[key] ?? '') !== String(data.editable_config[key] ?? ''));
                     const needsReload = featuresChanged || shellChanged;
                     if (needsReload) {
                         const purgeableNewlyDisabled = newlyDisabledFeatures.filter(f => PURGEABLE_FEATURES.includes(f));
                         if (purgeableNewlyDisabled.length > 0) {
-                            showToast(`Purging data for ${purgeableNewlyDisabled.length} disabled feature(s)...`, 'info');
+                            showToast(i18n.t('Purging data for {0} disabled feature(s)...', purgeableNewlyDisabled.length), 'info');
                             for (const feature of purgeableNewlyDisabled) {
-                                // The suppression list goes with what was chosen for its Rspamd blocks.
-                                // Removing belongs to this save: one that did not turn Suppressions
-                                // off (another window did first) removes nothing
-                                const wanted = rspamdPlan.purge_rspamd || (rspamdPlan.action === 'remove' ? 'remove' : 'keep');
-                                const transition = saved.rspamd_off_transition || null;
-                                const notOurs = wanted === 'remove' && !transition;
-                                const body = feature === 'suppressions'
-                                    ? { feature, rspamd: notOurs ? 'keep' : wanted, transition } : { feature };
                                 let failed = null;
                                 try {
                                     const res = await authenticatedFetch('/api/settings/purge-feature-data', {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify(body)
+                                        body: JSON.stringify({ feature })
                                     });
-                                    if (!res.ok) failed = settingsErrorText(await res.json().catch(() => ({})), res.statusText);
+                                    if (!res.ok) failed = settingsErrorText(res, await uiReadJson(res));
                                 } catch (purgeErr) {
-                                    failed = purgeErr.message || String(purgeErr);
+                                    failed = uiErrorText(purgeErr);
                                 }
-                                if (feature === 'suppressions') {
-                                    const toast = notOurs && rspamdPlan.action === 'remove' && !failed
-                                        ? ['Suppressions were already off (changed in another window). The saved list was deleted; nothing was removed from Rspamd.', 'error']
-                                        : failed
-                                        ? [rspamdPlan.action === 'remove'
-                                            ? `Suppressions are off. The saved list was deleted, but this app's Rspamd blocks could not be removed: ${failed}`
-                                            : 'Suppressions are off, but the saved list could not be deleted. Try again.', 'error']
-                                        : [rspamdPlan.action === 'remove' ? "Suppressions are off. The saved list and this app's Rspamd blocks were removed."
-                                            : rspamdPlan.action === 'keep' ? 'Suppressions are off. The saved list was deleted. Existing Rspamd blocks were kept.'
-                                            : 'Suppressions are off. The saved list was deleted.', 'success'];
-                                    if (toast[1] === 'error' || !(checkToast && checkToast[1] === 'error')) checkToast = toast;
-                                } else if (failed) {
-                                    checkToast = [`The data of ${feature} could not be deleted. Try again.`, 'error'];
-                                }
+                                if (failed) checkToast = [i18n.t('The data of {0} could not be deleted. Try again.', feature), 'error'];
                             }
                         }
 
-                        // The credential check's answer is shown again after the reload
                         if (checkToast) {
-                            try { sessionStorage.setItem(SETTINGS_TOAST_AFTER_RELOAD, JSON.stringify(checkToast)); } catch (e) { /* private mode: the status tag still shows it */ }
+                            try { sessionStorage.setItem(SETTINGS_TOAST_AFTER_RELOAD, JSON.stringify(checkToast)); } catch (e) {}
                         }
                     }
 
                     if (_maxmindChanged && _maxmindHasValues) {
-                        // The form reloads now, so the save bar clears behind the window. On
-                        // close the window shows the new GeoIP status, or reloads the page when
-                        // the same save changed what the page reads at load.
                         showGeoIPSetupModal(needsReload);
                         await loadSettings();
                         return;
                     }
 
                     if (needsReload) {
-                        showToast(featuresChanged ? 'Features updated - reloading...' : 'Settings saved - reloading...', 'success');
+                        showToast(featuresChanged ? i18n.t('Features updated - reloading...') : i18n.t('Settings saved - reloading...'), 'success');
                         setTimeout(() => location.reload(), 600);
                         return;
                     }
 
-                    if (!checkToast && !isEnablingBasicAuth) showToast('Settings saved', 'success');
+                    if (!checkToast && !isEnablingBasicAuth) showToast(i18n.t('Settings saved'), 'success');
                     await loadSettings();
                 } catch (err) {
                     uiSaveBarBusy('settings-savebar', false);
-                    showToast('Failed to save: ' + (err.message || err), 'error');
+                    showToast(i18n.t('Could not save settings: {0}', uiErrorText(err)), 'error');
                 }
             };
         }
         if (importBtn) {
             importBtn.onclick = async () => {
-                if (!await showConfirmModal({ title: 'Import from ENV', message: 'Import current configuration from ENV into DB? This will overwrite existing DB-stored values.', confirmText: 'Import' })) return;
+                if (!await showConfirmModal({ title: i18n.t('Migrate settings from ENV'), message: i18n.t('Copy the current environment settings to the database? This replaces any settings already stored there.'), confirmText: i18n.t('Migrate') })) return;
                 try {
                     importBtn.disabled = true;
                     const res = await authenticatedFetch('/api/settings/import-from-env', { method: 'POST' });
-                    if (!res.ok) throw new Error(uiApiErrorText(await res.json().catch(() => ({})), res.statusText));
+                    if (!res.ok) throw await responseError(res);
                     const result = await res.json();
                     if (result.env_locked_keys) {
                         data.env_locked_keys = result.env_locked_keys;
                     }
                     await loadSettings();
                 } catch (err) {
-                    showToast('Import failed: ' + (err.message || err), 'error');
+                    showToast(i18n.t('Could not migrate settings: {0}', uiErrorText(err)), 'error');
                 } finally {
                     importBtn.disabled = false;
                 }
@@ -2318,16 +2761,13 @@ function renderSettings(content, data) {
     }
 }
 
-// reloadPage: reload the whole page on close instead of only Settings
 async function showGeoIPSetupModal(reloadPage = false) {
-    // X, Close, Escape, Back and a click outside close it once the setup is done;
-    // while it runs both buttons are off, so nothing stops it halfway
     const closeWhenDone = () => {
         const button = document.getElementById('geoip-setup-close-btn');
         if (button && !button.disabled) button.click();
     };
     const { backdrop: overlay, dialog } = uiDialog({
-        id: 'geoip-setup-overlay', title: 'GeoIP Database Setup', size: 'sm',
+        id: 'geoip-setup-overlay', title: i18n.t('GeoIP database setup'), size: 'sm',
         close: closeWhenDone, backdropClose: closeWhenDone,
         bodyId: 'geoip-setup-steps', bodyClass: 'ui-geo-steps',
         body: `
@@ -2339,8 +2779,8 @@ async function showGeoIPSetupModal(reloadPage = false) {
                         </svg>
                     </div>
                     <div>
-                        <p class="ui-geo-title">Checking credentials</p>
-                        <p id="geoip-step-1-detail" class="ui-set-desc">Verifying MaxMind configuration</p>
+                        <p class="ui-geo-title">${i18n.th('Checking credentials')}</p>
+                        <p id="geoip-step-1-detail" class="ui-set-desc">${i18n.th('Checking MaxMind credentials')}</p>
                     </div>
                 </div>
                 <div id="geoip-step-2" class="ui-geo-step opacity-40">
@@ -2348,8 +2788,8 @@ async function showGeoIPSetupModal(reloadPage = false) {
                         <div class="ui-geo-pending"></div>
                     </div>
                     <div>
-                        <p class="ui-geo-title">Download databases</p>
-                        <p id="geoip-step-2-detail" class="ui-set-desc">Waiting...</p>
+                        <p class="ui-geo-title">${i18n.th('Download databases')}</p>
+                        <p id="geoip-step-2-detail" class="ui-set-desc">${i18n.th('Waiting...')}</p>
                         <div id="geoip-progress-bar" class="hidden ui-meter ui-meter-info ui-geo-bar">
                             <i id="geoip-progress-fill" style="width: 0%"></i>
                         </div>
@@ -2360,19 +2800,18 @@ async function showGeoIPSetupModal(reloadPage = false) {
                         <div class="ui-geo-pending"></div>
                     </div>
                     <div>
-                        <p class="ui-geo-title">Validate database integrity</p>
-                        <p id="geoip-step-3-detail" class="ui-set-desc">Waiting...</p>
+                        <p class="ui-geo-title">${i18n.th('Check the databases')}</p>
+                        <p id="geoip-step-3-detail" class="ui-set-desc">${i18n.th('Waiting...')}</p>
                     </div>
                 </div>`,
-        foot: `<button id="geoip-setup-close-btn" class="ui-btn" disabled>
-                    Close
+        foot: `<button id="geoip-setup-close-btn" class="ui-btn" data-cancel disabled>
+                    ${i18n.th('Close')}
                 </button>`,
     });
 
     const closeBtn = document.getElementById('geoip-setup-close-btn');
     const closeX = dialog.querySelector('[data-dialog-x]');
     closeX.disabled = true;
-    // The setup is over (done or failed): the window can close
     const setupOver = () => { closeBtn.disabled = false; closeX.disabled = false; };
     closeBtn.addEventListener('click', async () => {
         overlay.remove();
@@ -2383,7 +2822,9 @@ async function showGeoIPSetupModal(reloadPage = false) {
         await loadSettings();
     });
     
+    let stepNow = 1;
     const setStepStatus = (step, status, detail) => {
+        stepNow = step;
         const iconEl = document.getElementById(`geoip-step-${step}-icon`);
         const stepEl = document.getElementById(`geoip-step-${step}`);
         const detailEl = document.getElementById(`geoip-step-${step}-detail`);
@@ -2403,95 +2844,68 @@ async function showGeoIPSetupModal(reloadPage = false) {
     };
     
     try {
-        // ── Step 1: Verify credentials are configured ──
         const credRes = await authenticatedFetch('/api/settings/geoip/status');
-        if (!credRes.ok) throw new Error('Failed to check status');
+        if (!credRes.ok) throw await responseError(credRes);
         const credStatus = await credRes.json();
         
         if (credStatus.configured) {
-            // Validate the license key (stores result server-side for future page loads)
             const valLicRes = await authenticatedFetch('/api/settings/maxmind/validate', { method: 'POST' });
             const valLicData = valLicRes.ok ? await valLicRes.json() : null;
             
             if (valLicData && valLicData.valid) {
-                _cachedMaxMindStatus = valLicData;
-                setStepStatus(1, 'success', 'Credentials configured');
+                setStepStatus(1, 'success', i18n.t('Credentials configured'));
             } else if (valLicData && valLicData.error) {
-                _cachedMaxMindStatus = valLicData;
-                setStepStatus(1, 'error', 'License validation failed: ' + valLicData.error);
+                setStepStatus(1, 'error', i18n.t('Could not validate the license. Check your MaxMind credentials. Details: {0}', valLicData.error));
                 setupOver();
                 return;
             } else {
-                setStepStatus(1, 'success', 'Credentials configured');
+                setStepStatus(1, 'success', i18n.t('Credentials configured'));
             }
         } else {
-            setStepStatus(1, 'error', 'MaxMind Account ID or License Key is missing');
+            setStepStatus(1, 'error', i18n.t('Add a MaxMind account ID and license key in Settings > MaxMind.'));
             setupOver();
             return;
         }
-        
-        // ── Step 2: Check/Download databases ──
-        setStepStatus(2, 'running', 'Checking existing databases...');
+
+        setStepStatus(2, 'running', i18n.t('Checking existing databases...'));
         
         const statusRes = await authenticatedFetch('/api/settings/geoip/status');
+        if (!statusRes.ok) throw await responseError(statusRes);
         const geoipStatus = await statusRes.json();
         const cityAvail = geoipStatus.databases?.City?.available;
         const asnAvail = geoipStatus.databases?.ASN?.available;
         
         if (cityAvail && asnAvail) {
-            setStepStatus(2, 'success', 'Databases already installed');
+            setStepStatus(2, 'success', i18n.t('Databases installed'));
         } else {
-            // Need to download
-            setStepStatus(2, 'running', 'Downloading GeoIP databases...');
+            setStepStatus(2, 'running', i18n.t('Downloading GeoIP databases...'));
             const progressBar = document.getElementById('geoip-progress-bar');
             const progressFill = document.getElementById('geoip-progress-fill');
             progressBar.classList.remove('hidden');
             
-            // Trigger download
-            await authenticatedFetch('/api/settings/geoip/download', { method: 'POST' });
-            
-            // Poll for completion
             let progress = 5;
             progressFill.style.width = progress + '%';
-            
-            const downloadComplete = await new Promise((resolve) => {
-                let polls = 0;
-                const interval = setInterval(async () => {
-                    polls++;
-                    if (polls > 90) { // 90 * 2s = 3 minutes
-                        clearInterval(interval);
-                        resolve(false);
-                        return;
-                    }
-                    
-                    // Animate progress (fake but smooth)
-                    progress = Math.min(90, progress + (90 - progress) * 0.08);
-                    progressFill.style.width = progress + '%';
-                    
-                    try {
-                        const res = await authenticatedFetch('/api/settings/geoip/status');
-                        const st = await res.json();
-                        
-                        if (st.job_status === 'success') {
-                            progressFill.style.width = '100%';
-                            clearInterval(interval);
-                            setTimeout(() => resolve(true), 400);
-                        } else if (st.job_status === 'failed') {
-                            clearInterval(interval);
-                            resolve(st.job_error || 'Download failed');
-                        }
-                    } catch (e) { /* continue */ }
-                }, 2000);
-            });
-            
+            const run = await geoipDownloadRun({ onTick: () => {
+                progress = Math.min(90, progress + (90 - progress) * 0.08);
+                progressFill.style.width = progress + '%';
+            } });
+            if (run.ok === true) {
+                progressFill.style.width = '100%';
+                await new Promise(resolve => setTimeout(resolve, 400));
+            }
+            const downloadComplete = run.ok === true ? true : run.ok === false ? run.error : false;
+
             if (downloadComplete === true) {
-                setStepStatus(2, 'success', 'Databases downloaded successfully');
+                setStepStatus(2, 'success', i18n.t('Download job finished'));
             } else {
-                const errMsg = typeof downloadComplete === 'string' ? downloadComplete : 'Download failed - check logs for details';
-                // Check if it's a credentials error
-                const isCredError = errMsg.toLowerCase().includes('401') || errMsg.toLowerCase().includes('unauthorized') || errMsg.toLowerCase().includes('invalid');
+                progressBar.classList.remove('ui-meter-info');
+                progressBar.classList.add(run.ok === null ? 'ui-warn' : 'ui-fail');
+                progressFill.style.width = '100%';
+                const failure = typeof downloadComplete === 'string' ? downloadComplete : '';
+                const errMsg = typeof downloadComplete === 'string' ? downloadComplete : i18n.t('The download did not finish in time. Check Status for progress.');
+                const isCredError = failure.toLowerCase().includes('401') || failure.toLowerCase().includes('unauthorized') || failure.toLowerCase().includes('invalid');
                 if (isCredError) {
-                    setStepStatus(1, 'error', 'Invalid credentials - download rejected by MaxMind');
+                    setStepStatus(1, 'error', i18n.t('MaxMind rejected the download. Check your account ID and license key.'));
                 }
                 setStepStatus(2, 'error', errMsg);
                 setupOver();
@@ -2499,37 +2913,34 @@ async function showGeoIPSetupModal(reloadPage = false) {
             }
         }
         
-        // ── Step 3: Validate DB integrity ──
-        setStepStatus(3, 'running', 'Running test queries...');
+        setStepStatus(3, 'running', i18n.t('Checking the databases...'));
         
         const valRes = await authenticatedFetch('/api/settings/geoip/validate', { method: 'POST' });
+        if (!valRes.ok) throw await responseError(valRes);
         const valData = await valRes.json();
         
         if (valData.valid) {
-            setStepStatus(3, 'success', 'Database integrity verified - GeoIP is ready');
+            setStepStatus(3, 'success', i18n.t('Database check passed. GeoIP is ready.'));
         } else {
-            setStepStatus(3, 'error', valData.error || 'Validation failed - database may be corrupt');
+            setStepStatus(3, 'error', valData.error || i18n.t('Database check failed. Check the application logs, then close this window and try Repair.'));
         }
         
     } catch (err) {
         console.error('GeoIP setup error:', err);
+        setStepStatus(stepNow, 'error', uiErrorText(err));
     }
     
     setupOver();
 }
 
-// Cache last MaxMind validation result so re-renders don't lose it
-var _cachedMaxMindStatus = null;
-
 async function validateMaxMindLicense() {
-    // Show checking state on all MaxMind status badges
     const checkingHtml = `
         <span class="ui-tag ui-tag-info">
             <svg class="w-3 h-3 me-1 animate-spin" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
             </svg>
-            Checking…
+            ${i18n.th('Checking…')}
         </span>
     `;
     ['maxmind-license-status', 'maxmind-license-status-tab'].forEach(id => {
@@ -2539,10 +2950,8 @@ async function validateMaxMindLicense() {
 
     try {
         const response = await authenticatedFetch('/api/settings/maxmind/validate', { method: 'POST' });
-        const result = response.ok ? await response.json() : { configured: true, valid: false, error: 'Request failed' };
-        
-        // Cache the result so re-renders preserve it
-        _cachedMaxMindStatus = result;
+        const result = response.ok ? await response.json()
+            : { configured: true, valid: false, error: i18n.t('Request failed'), failure: uiHttpErrorText(response.status, await uiReadJson(response)) };
 
         const statusHtml = renderMaxMindStatus(result);
         ['maxmind-license-status', 'maxmind-license-status-tab'].forEach(id => {
@@ -2551,19 +2960,57 @@ async function validateMaxMindLicense() {
         });
 
         if (result.valid) {
-            showToast('MaxMind license is valid', 'success');
+            showToast(i18n.t('MaxMind license is valid'), 'success');
         } else if (result.error) {
-            showToast('MaxMind license validation failed: ' + result.error, 'error');
+            showToast(i18n.t('Could not validate the MaxMind license: {0}', result.failure || result.error), 'error');
         }
     } catch (error) {
         console.error('Failed to validate MaxMind license:', error);
-        const errorHtml = renderMaxMindStatus({ configured: true, valid: false, error: 'Connection error' });
+        const errorHtml = renderMaxMindStatus({ configured: true, valid: false, error: i18n.t('Connection error') });
         ['maxmind-license-status', 'maxmind-license-status-tab'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.innerHTML = errorHtml;
         });
-        showToast('Failed to validate MaxMind license', 'error');
+        showToast(i18n.t('Could not validate the MaxMind license: {0}', uiErrorText(error)), 'error');
     }
+}
+
+async function geoipJobState(timeout = 15000) {
+    try {
+        const res = await authenticatedFetch('/api/settings/geoip/status', { timeout });
+        return res.ok ? await res.json() : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+async function geoipDownloadRun({ onStarted, onTick, every = 2000, limit = 3 * 60 * 1000, now = () => Date.now() } = {}) {
+    const deadline = now() + limit;
+    const left = () => Math.max(1, Math.min(15000, deadline - now()));
+    const before = await geoipJobState(left());
+    let res = null;
+    try {
+        res = await authenticatedFetch('/api/settings/geoip/download', { method: 'POST', timeout: left() });
+    } catch (e) {
+        res = null;
+    }
+    if (res && !res.ok) {
+        return { started: false, ok: false, error: uiHttpErrorText(res.status, await uiReadJson(res)) };
+    }
+    if (onStarted) onStarted();
+    let seenRun = !!before;
+    for (let i = 0; now() < deadline; i++) {
+        await new Promise(resolve => setTimeout(resolve, every));
+        if (now() >= deadline) break;
+        if (onTick) onTick(i);
+        const st = await geoipJobState(left());
+        if (!st) continue;
+        if (st.job_status === 'running') { seenRun = true; continue; }
+        if (!seenRun || (before && st.job_last_run === before.job_last_run)) continue;
+        if (st.job_status === 'success') return { started: true, ok: true, status: st };
+        return { started: true, ok: false, error: st.job_error || i18n.t('The download failed.'), status: st };
+    }
+    return { started: true, ok: null };
 }
 
 async function repairGeoIPDatabase() {
@@ -2575,99 +3022,67 @@ async function repairGeoIPDatabase() {
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                 </svg>
-                Repairing…
+                ${i18n.th('Repairing…')}
             </span>
         `;
     }
 
     try {
-        // Step 1: Trigger re-download of databases
-        const downloadRes = await authenticatedFetch('/api/settings/geoip/download', { method: 'POST' });
-        if (!downloadRes.ok) {
-            throw new Error('Failed to start download');
+        const run = await geoipDownloadRun({ onStarted: () => showToast(i18n.t('GeoIP download check started...'), 'info') });
+        if (run.ok === null) {
+            showToast(i18n.t('The repair is taking longer than expected. Check Status for progress.'), 'warning');
+            if (statusEl) {
+                statusEl.innerHTML = '<span class="text-xs text-gray-500">' + i18n.th('Check Status page') + '</span>';
+            }
+            return;
         }
+        if (!run.started) throw new Error(run.error);
 
-        showToast('GeoIP database re-download started…', 'info');
-
-        // Step 2: Poll geoip/status until download completes (max 60s)
-        let attempts = 0;
-        const maxAttempts = 30;
-        const pollInterval = 2000;
-        
-        const pollStatus = async () => {
-            attempts++;
-            try {
-                const statusRes = await authenticatedFetch('/api/settings/geoip/status');
-                if (statusRes.ok) {
-                    const data = await statusRes.json();
-                    if (data.job_status === 'idle' && attempts > 2) {
-                        // Download finished - now validate
-                        const validateRes = await authenticatedFetch('/api/settings/geoip/validate', { method: 'POST' });
-                        if (validateRes.ok) {
-                            const result = await validateRes.json();
-                            if (statusEl) {
-                                const cfg = { db_valid: result.valid, databases: data.databases };
-                                statusEl.innerHTML = renderGeoIPDbStatus(cfg);
-                            }
-                            if (result.valid) {
-                                showToast('GeoIP databases repaired successfully', 'success');
-                            } else {
-                                showToast('GeoIP databases re-downloaded but validation still failed', 'error');
-                            }
-                        }
-                        return;
-                    }
-                }
-            } catch (e) {
-                console.error('Poll error:', e);
-            }
-            
-            if (attempts < maxAttempts) {
-                setTimeout(pollStatus, pollInterval);
-            } else {
-                showToast('GeoIP repair timed out - check Status page for progress', 'warning');
-                if (statusEl) {
-                    statusEl.innerHTML = '<span class="text-xs text-gray-500">Check Status page</span>';
-                }
-            }
-        };
-
-        setTimeout(pollStatus, pollInterval);
+        const validateRes = await authenticatedFetch('/api/settings/geoip/validate', { method: 'POST' });
+        const result = validateRes.ok ? await validateRes.json() : null;
+        if (statusEl && result) {
+            statusEl.innerHTML = renderGeoIPDbStatus({ db_valid: result.valid, databases: run.status && run.status.databases });
+        }
+        if (!run.ok) {
+            showToast(result && result.valid ? i18n.t('{0} Previously installed data is still in use.', run.error) : run.error, 'error');
+        } else if (result && result.valid) {
+            showToast(i18n.t('GeoIP database check passed.'), 'success');
+        } else {
+            showToast(i18n.t('Database check still failed after the download. Check the application logs.'), 'error');
+        }
 
     } catch (error) {
         console.error('Failed to repair GeoIP databases:', error);
-        showToast('Failed to repair GeoIP databases: ' + error.message, 'error');
+        showToast(i18n.t('Could not repair the GeoIP databases: {0}', uiErrorText(error)), 'error');
         if (statusEl) {
             statusEl.innerHTML = renderGeoIPDbStatus({ db_valid: false });
         }
     }
 }
 
-// Credentials checked against their server, changing nothing there. Each
-// failure says what it means and what to do about it.
 const CREDENTIAL_CHECKS = {
     mailcow_rw_key: {
-        label: 'Read-Write API Key',
+        label: i18n.t('Read-write API key'),
         endpoint: '/api/settings/mailcow/rw-key/validate',
-        missing: 'Add a Read-Write API key first',
-        accepted: 'mailcow accepted the Read-Write API key',
+        missing: i18n.t('Add a read-write API key first'),
+        accepted: i18n.t('mailcow accepted the read-write API key'),
         errors: {
-            rejected: ['Rejected', 'mailcow rejected the Read-Write API key. Check in mailcow under System → Configuration → Access → Administrators → API that the key is correct and active, and that the IP address of this server is allowed.'],
-            read_only: ['Read-only key', 'This is a read-only API key. Paste the Read-Write key from System → Configuration → Access → Administrators → API in mailcow.'],
-            connection: ['Connection error', 'Could not reach mailcow to check the Read-Write API key. Check the mailcow URL and try again.'],
-            unexpected: ['Unexpected answer', 'mailcow gave an unexpected answer when checking the Read-Write API key. Check the mailcow URL and the application logs.']
+            rejected: [i18n.t('Rejected'), i18n.t("mailcow rejected the read-write API key. Check that the key is active and allows this server's IP in mailcow > System > Configuration > Access > Administrators > API. A key from mailcow.conf takes its allowed IPs from API_ALLOW_FROM in that file.")],
+            read_only: [i18n.t('Read-only key'), i18n.t('This key is read-only. Enter a read-write API key from mailcow > System > Configuration > Access > Administrators > API.')],
+            connection: [i18n.t('Connection error'), i18n.t('Could not reach mailcow to check the read-write API key. Check the mailcow URL and try again.')],
+            unexpected: [i18n.t('Unexpected answer'), i18n.t('mailcow returned an unexpected response for the read-write API key. Check the mailcow URL and the application logs.')]
         }
     },
     rspamd_password: {
-        label: 'Rspamd Password',
+        label: i18n.t('Rspamd password'),
         endpoint: '/api/settings/rspamd/password/validate',
-        missing: 'Add the Rspamd password first',
-        accepted: 'Rspamd accepted the password',
+        missing: i18n.t('Add the Rspamd password first'),
+        accepted: i18n.t('Rspamd accepted the password'),
         errors: {
-            rejected: ['Rejected', 'Rspamd rejected the password. Use the Rspamd UI password set in mailcow under System → Configuration → Access → Rspamd UI.'],
-            redirected: ['Redirected', 'A proxy answered before Rspamd could check the password. Set the Rspamd URL to reach Rspamd directly, for example http://rspamd-mailcow:11334.'],
-            connection: ['Connection error', 'Could not reach Rspamd to check the password. Check the Rspamd URL, or the mailcow URL when it is empty, and try again.'],
-            unexpected: ['Unexpected answer', 'Rspamd gave an unexpected answer when checking the password. Check the Rspamd URL and the application logs.']
+            rejected: [i18n.t('Rejected'), i18n.t('Rspamd rejected the password. Enter the password from mailcow > System > Configuration > Access > Rspamd UI.')],
+            redirected: [i18n.t('Redirected'), i18n.t('A proxy answered before Rspamd could check the password. Set the Rspamd URL to reach Rspamd directly, for example http://rspamd-mailcow:11334.')],
+            connection: [i18n.t('Connection error'), i18n.t('Could not reach Rspamd to check the password. Check the Rspamd URL, or the mailcow URL when it is empty, and try again.')],
+            unexpected: [i18n.t('Unexpected answer'), i18n.t('Rspamd gave an unexpected answer when checking the password. Check the Rspamd URL and the application logs.')]
         }
     }
 };
@@ -2678,41 +3093,37 @@ function credentialCheckError(name, status) {
 }
 
 function renderCredentialStatus(name, status) {
-    if (status === null || status === undefined) return uiTag('Not checked', '');
-    if (!status.configured) return uiTag('Not configured', '');
-    if (status.valid) return uiTag('Accepted', 'ok');
+    if (status === null || status === undefined) return uiTag(i18n.t('Not checked'), '');
+    if (!status.configured) return uiTag(i18n.t('Not configured'), '');
+    if (status.valid) return uiTag(i18n.t('Accepted'), 'ok');
     const known = credentialCheckError(name, status);
     return `<span title="${escapeHtml(known[1])}">${uiTag(known[0], 'fail')}</span>`;
 }
 
 function credentialCheckedAt(status) {
     if (!status || status.configured === false) return '';
-    return status.checked_at ? 'Checked ' + escapeHtml(formatTime(status.checked_at)) : 'Not checked yet';
+    return status.checked_at ? i18n.th('Checked {0}', i18n.markup(escapeHtml(formatTime(status.checked_at)))) : i18n.th('Not checked yet');
 }
 
-// Validate needs the credential; without it the button stays, disabled, and says so
 function credentialValidateButton(name, status) {
     return status && status.configured === false
-        ? `<button type="button" class="ui-btn ui-btn-sm" disabled title="${escapeHtml(CREDENTIAL_CHECKS[name].missing)}">Validate</button>`
-        : `<button type="button" onclick="validateCredential('${name}', true)" class="ui-btn ui-btn-sm">Validate</button>`;
+        ? `<button type="button" class="ui-btn ui-btn-sm" disabled title="${escapeHtml(CREDENTIAL_CHECKS[name].missing)}">${i18n.th('Validate')}</button>`
+        : `<button type="button" onclick="validateCredential('${name}', true)" class="ui-btn ui-btn-sm">${i18n.th('Validate')}</button>`;
 }
 
-// One fact: the status tag, Validate, and when it was last checked. The ids
-// carry a suffix because the read-only facts and the Mailcow tab both show it.
 function credentialCheckFact(name, status, suffix) {
     const id = 'credential-' + name + suffix;
     return `<div class="ui-chip-row"><span id="${id}-status">${renderCredentialStatus(name, status)}</span>${credentialValidateButton(name, status)}</div>`
         + `<span id="${id}-checked" class="ui-md-sub">${credentialCheckedAt(status)}</span>`;
 }
 
-// Run one check and show its result; returns the toast it calls for, and shows it when asked
 async function validateCredential(name, toastNow) {
     const check = CREDENTIAL_CHECKS[name];
     const show = (part, html) => ['', '-tab'].forEach(suffix => {
         const el = document.getElementById('credential-' + name + suffix + '-' + part);
         if (el) el.innerHTML = html;
     });
-    show('status', uiTag('Checking…', 'info'));
+    show('status', uiTag(i18n.t('Checking…'), 'info'));
     let result;
     try {
         const response = await authenticatedFetch(check.endpoint, { method: 'POST' });
@@ -2722,11 +3133,9 @@ async function validateCredential(name, toastNow) {
         result = { configured: true, valid: false, error: 'connection' };
     }
     if (result.stale) {
-        // Changed while it was checked: this answer is about the old one, and
-        // the check of the new one says what holds now
         show('status', renderCredentialStatus(name, null));
-        show('checked', 'Changed while it was checked. Validate again.');
-        const toast = [`The ${check.label} changed while it was checked. Validate it again.`, 'info'];
+        show('checked', i18n.th('Changed while it was checked. Validate again.'));
+        const toast = [i18n.t('The {0} changed while it was checked. Validate it again.', check.label), 'info'];
         if (toastNow) showToast(...toast);
         return null;
     }
@@ -2738,11 +3147,13 @@ async function validateCredential(name, toastNow) {
     return toast;
 }
 
-// Settings the rest of the app reads once, when the page loads (from /api/info; the
-// time zone is one of them); saving a change to one reloads the page so it takes effect everywhere
-const SETTINGS_READ_AT_PAGE_LOAD = ['app_title', 'app_logo_url', 'basic_auth_enabled', 'oauth2_enabled', 'mailcow_url', 'tz', 'date_format', 'time_format'];
+const SETTINGS_READ_AT_PAGE_LOAD = ['app_title', 'app_logo_url', 'basic_auth_enabled', 'oauth2_enabled', 'mailcow_url', 'tz', 'date_format', 'time_format', 'app_language'];
 
-// A toast that has to outlive the reload after saving (a credential check)
+function settingsLanguageName(code) {
+    const found = i18n.languages().find(language => language.code === code);
+    return found ? found.name : i18n.t('{0} (not available, English is used)', code || 'en');
+}
+
 const SETTINGS_TOAST_AFTER_RELOAD = 'settingsToastAfterReload';
 
 function showSettingsToastAfterReload() {
@@ -2750,54 +3161,46 @@ function showSettingsToastAfterReload() {
     try {
         toast = JSON.parse(sessionStorage.getItem(SETTINGS_TOAST_AFTER_RELOAD) || 'null');
         sessionStorage.removeItem(SETTINGS_TOAST_AFTER_RELOAD);
-    } catch (e) { /* private mode or a bad value: nothing to show */ }
+    } catch (e) {}
     if (Array.isArray(toast)) showToast(String(toast[0]), toast[1] === 'success' ? 'success' : 'error');
 }
 
 function renderMaxMindStatus(status) {
-    // null/undefined = not checked yet (user must click 'Validate License')
-    if (status === null || status === undefined) return uiTag('Not checked', '');
-    if (!status.configured) return uiTag('Not configured', '');
-    return status.valid ? uiTag('License Valid', 'ok') : uiTag(status.error || 'Invalid', 'fail');
+    if (status === null || status === undefined) return uiTag(i18n.t('Not checked'), '');
+    if (!status.configured) return uiTag(i18n.t('Not configured'), '');
+    return status.valid ? uiTag(i18n.t('License valid'), 'ok') : uiTag(status.error || i18n.t('Invalid'), 'fail');
 }
 
-// Validate needs a MaxMind Account ID and License Key; without them the button stays, disabled, and says so
 function maxmindValidateButton(geoipConfig) {
     if (!geoipConfig) return '';
     return geoipConfig.enabled
-        ? '<button type="button" onclick="validateMaxMindLicense()" class="ui-btn ui-btn-sm">Validate</button>'
-        : '<button type="button" class="ui-btn ui-btn-sm" disabled title="Add a MaxMind Account ID and License Key first">Validate</button>';
+        ? '<button type="button" onclick="validateMaxMindLicense()" class="ui-btn ui-btn-sm">' + i18n.th('Validate') + '</button>'
+        : '<button type="button" class="ui-btn ui-btn-sm" disabled title="' + i18n.th('Add a MaxMind account ID and license key first') + '">' + i18n.th('Validate') + '</button>';
 }
 
 function renderGeoIPDbStatus(geoipConfig) {
     if (!geoipConfig) return '';
 
-    // Don't show DB status if MaxMind is not configured
     if (geoipConfig.enabled === false) return '';
 
     const dbValid = geoipConfig.db_valid;
 
-    if (dbValid === true) return uiTag('DB Healthy', 'ok');
+    if (dbValid === true) return uiTag(i18n.t('Databases ready'), 'ok');
     if (dbValid === false) {
         return `
             <span id="geoip-db-status" class="ui-chip-row">
-                ${uiTag('DB Corrupt', 'fail')}
-                <button type="button" onclick="repairGeoIPDatabase()" class="ui-btn ui-btn-sm">Repair</button>
+                ${uiTag(i18n.t('Database check failed'), 'fail')}
+                <button type="button" onclick="repairGeoIPDatabase()" class="ui-btn ui-btn-sm">${i18n.th('Repair')}</button>
             </span>
         `;
     }
-    // null = not checked yet - could be downloading
     const dbs = geoipConfig.databases || {};
     const cityAvail = dbs.City && dbs.City.available;
-    return cityAvail ? uiTag('Checking...', '') : uiTag('Downloading...', 'warn');
+    return cityAvail ? uiTag(i18n.t('Not checked'), '') : uiTag(i18n.t('Not installed'), 'warn');
 }
 
-// =============================================================================
-// TEST IMAP / SMTP
-// =============================================================================
-
 async function testSmtpConnection() {
-    const run = showConnectionTestModal('SMTP Connection Test', 'Testing SMTP connection...');
+    const run = showConnectionTestModal(i18n.t('SMTP connection test'), i18n.t('Testing SMTP connection...'));
 
     try {
         const response = await authenticatedFetch('/api/settings/test/smtp', {
@@ -2805,25 +3208,24 @@ async function testSmtpConnection() {
         });
 
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
+            throw await responseError(response);
         }
 
         const result = await response.json();
 
-        // Ensure logs is an array
-        const logs = result.logs || ['No logs available'];
+        const logs = result.logs || [i18n.t('No logs available')];
         updateConnectionTestModal(result.success ? 'success' : 'error', logs, run);
 
     } catch (error) {
         updateConnectionTestModal('error', [
-            'Failed to test SMTP connection',
-            `Error: ${error.message}`
+            i18n.t('Could not test SMTP. Check your connection and try again.'),
+            i18n.t('Error: {0}', uiErrorText(error))
         ], run);
     }
 }
 
 async function testImapConnection() {
-    const run = showConnectionTestModal('IMAP Connection Test', 'Testing IMAP connection...');
+    const run = showConnectionTestModal(i18n.t('IMAP connection test'), i18n.t('Testing IMAP connection...'));
 
     try {
         const response = await authenticatedFetch('/api/settings/test/imap', {
@@ -2831,36 +3233,32 @@ async function testImapConnection() {
         });
 
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
+            throw await responseError(response);
         }
 
         const result = await response.json();
 
-        // Ensure logs is an array
-        const logs = result.logs || ['No logs available'];
+        const logs = result.logs || [i18n.t('No logs available')];
         updateConnectionTestModal(result.success ? 'success' : 'error', logs, run);
 
     } catch (error) {
         updateConnectionTestModal('error', [
-            'Failed to test IMAP connection',
-            `Error: ${error.message}`
+            i18n.t('Could not test IMAP. Check your connection and try again.'),
+            i18n.t('Error: {0}', uiErrorText(error))
         ], run);
     }
 }
 
-// One test window at a time. Each opening is a new run: a reply that comes back
-// after its window was closed, or after another test opened, is dropped
 let connectionTestRun = 0;
 function showConnectionTestModal(title, message) {
     document.getElementById('connection-test-modal')?.remove();
     connectionTestRun += 1;
-    // Results only, nothing typed: a click outside closes it
     uiDialog({
         id: 'connection-test-modal', title, size: 'md', close: closeConnectionTestModal, backdropClose: closeConnectionTestModal,
         body: `<div id="connection-test-content">
                     <div class="ui-loading" role="status"><div class="loading"></div><p>${escapeHtml(message)}</p></div>
                 </div>`,
-        foot: '<button onclick="closeConnectionTestModal()" class="ui-btn">Close</button>',
+        foot: '<button onclick="closeConnectionTestModal()" class="ui-btn">' + i18n.th('Close') + '</button>',
     });
     return connectionTestRun;
 }
@@ -2869,14 +3267,13 @@ function updateConnectionTestModal(status, logs, run) {
     const content = document.getElementById('connection-test-content');
     if (!content || (run !== undefined && run !== connectionTestRun)) return;
 
-    // Ensure logs is an array
     if (!Array.isArray(logs)) {
-        logs = ['Error: Invalid response format'];
+        logs = [i18n.t('Error: Invalid response format')];
     }
 
     const ok = status === 'success';
     content.innerHTML = `
-        <div class="ui-md-verdict-bar ${ok ? 'ui-md-verdict-ok' : 'ui-md-verdict-fail'}">${ok ? 'Connection Successful' : 'Connection Failed'}</div>
+        <div class="ui-md-verdict-bar ${ok ? 'ui-md-verdict-ok' : 'ui-md-verdict-fail'}">${ok ? i18n.th('Test passed') : i18n.th('Test failed')}</div>
         <div class="ui-set-log">
             ${logs.map(log => {
         let tone = '';
@@ -2894,4 +3291,257 @@ function closeConnectionTestModal() {
     if (modal) {
         modal.remove();
     }
+}
+
+const SETTINGS_FOLDER_ICON = '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>';
+const SETTINGS_IMAP_CONNECTION_KEYS = ['dmarc_imap_host', 'dmarc_imap_port', 'dmarc_imap_use_ssl', 'dmarc_imap_verify_ssl', 'dmarc_imap_user', 'dmarc_imap_password'];
+
+let settingsFieldUnsaved = () => false;
+
+function settingsParseFolders(value) {
+    const text = typeof value === 'string' ? value : '';
+    if (!text.trim()) return { legacy: 'INBOX' };
+    let items;
+    try { items = JSON.parse(text); } catch (e) { return { legacy: text }; }
+    if (!Array.isArray(items) || !items.length) return { legacy: text };
+    const entries = [];
+    for (const item of items) {
+        if (typeof item === 'string' && item) {
+            entries.push({ name: item, subfolders: false, item });
+        } else if (item && typeof item === 'object' && !Array.isArray(item)
+            && Object.keys(item).every(k => k === 'name' || k === 'subfolders')
+            && typeof item.name === 'string' && item.name
+            && (item.subfolders === undefined || typeof item.subfolders === 'boolean')) {
+            entries.push({ name: item.name, subfolders: item.subfolders === true, item });
+        } else {
+            return { legacy: text };
+        }
+    }
+    return { entries };
+}
+
+// escapeHtml drops the backslash of \", which changes the folder name shown.
+function settingsFolderRows(value) {
+    const parsed = settingsParseFolders(value);
+    const list = parsed.entries || [{ name: parsed.legacy, subfolders: false }];
+    return list.map(e => '<li class="ui-set-folder" title="' + uiEntityAttr(e.name) + '">' + SETTINGS_FOLDER_ICON +
+        '<span class="ui-set-folder-name" dir="auto">' + uiEntityAttr(e.name) + '</span>' +
+        (e.subfolders ? uiTag(i18n.t('With subfolders'), 'info') : '') + '</li>').join('');
+}
+
+function settingsShowFolders(input) {
+    const field = input && input.closest('.ui-set-field');
+    const rows = field && field.querySelector('[data-folder-rows]');
+    if (rows) rows.innerHTML = settingsFolderRows(input.value);
+}
+
+let settingsFoldersRun = 0;
+async function settingsChooseFolders() {
+    const input = document.getElementById('edit-dmarc_imap_folder');
+    if (!input || input.disabled) return;
+    document.getElementById('settings-folders-modal')?.remove();
+    const run = ++settingsFoldersRun;
+    const close = () => {
+        settingsFoldersRun += 1;
+        document.getElementById('settings-folders-modal')?.remove();
+    };
+    const { body, foot } = uiDialog({
+        id: 'settings-folders-modal', title: i18n.t('Choose folders'), size: 'md', close, footClass: 'ui-set-tree-foot',
+        body: '<div class="ui-loading" role="status"><div class="loading"></div><p>' + i18n.th('Reading the folders on the server...') + '</p></div>',
+        foot: '<button type="button" class="ui-btn" data-folders-close data-cancel>' + i18n.th('Cancel') + '</button>',
+    });
+    foot.querySelector('[data-folders-close]').addEventListener('click', close);
+    const say = text => {
+        body.innerHTML = '<p class="ui-set-tree-msg" role="status">' + uiEntityAttr(text) + '</p>';
+        foot.innerHTML = '<button type="button" class="ui-btn" data-folders-close data-cancel>' + i18n.th('Close') + '</button>';
+        foot.querySelector('[data-folders-close]').addEventListener('click', close);
+    };
+    if (SETTINGS_IMAP_CONNECTION_KEYS.some(name => settingsFieldUnsaved(name))) {
+        say(i18n.t('Save the connection settings first, then choose folders.'));
+        return;
+    }
+    let result = null;
+    let failure = '';
+    try {
+        const res = await authenticatedFetch('/api/settings/imap/folders', { method: 'POST' });
+        const data = (await uiReadJson(res)) || {};
+        if (res.ok) result = data;
+        else failure = settingsErrorText(res, data);
+    } catch (err) {
+        failure = uiErrorText(err);
+    }
+    if (run !== settingsFoldersRun || !body.isConnected) return;
+    if (!result) {
+        say(failure || i18n.t('The folders could not be loaded. Try again in a moment.'));
+        return;
+    }
+    if (!result.ok) {
+        say(result.message || i18n.t('The folders could not be read from the server. Try again in a moment.'));
+        return;
+    }
+    settingsFolderPicker(result, input, body, foot, close);
+}
+
+function settingsFolderPicker(result, input, body, foot, close) {
+    const folders = (Array.isArray(result.folders) ? result.folders : []).filter(f => f && typeof f.name === 'string' && f.name);
+    const byName = new Map(folders.map(f => [f.name, f]));
+    const inbox = folders.find(f => f.name.toUpperCase() === 'INBOX');
+    const listed = name => byName.get(name) || (inbox && name.toUpperCase() === 'INBOX' ? inbox : null);
+    const parentOf = new Map();
+    folders.forEach(f => {
+        for (let i = f.name.length - 1; i > 0; i--) {
+            const p = byName.get(f.name.slice(0, i));
+            if (p && p !== f && p.delimiter && f.name.startsWith(p.name + p.delimiter)) { parentOf.set(f, p); break; }
+        }
+    });
+    const kids = new Map();
+    const roots = [];
+    folders.forEach(f => {
+        const p = parentOf.get(f);
+        if (!p) roots.push(f);
+        else (kids.get(p) || kids.set(p, []).get(p)).push(f);
+    });
+    const rows = [];
+    const walk = (list, depth) => list.forEach(f => {
+        const p = parentOf.get(f);
+        rows.push({ f, depth, label: p ? f.name.slice(p.name.length + p.delimiter.length) : f.name });
+        walk(kids.get(f) || [], depth + 1);
+    });
+    walk(roots, 0);
+
+    const draft = new Map();
+    const missing = [];
+    const add = (name, subfolders, item, legacy) => {
+        const folder = listed(name);
+        const key = folder ? folder.name : name;
+        if (draft.has(key)) {
+            const known = draft.get(key);
+            if (subfolders && !known.subfolders) {
+                known.subfolders = true;
+                known.item = null;
+            }
+            return;
+        }
+        const entry = { name, subfolders, item, folder, legacy };
+        draft.set(key, entry);
+        if (!folder) missing.push({ key, entry });
+    };
+    const parsed = settingsParseFolders(input.value);
+    if (parsed.entries) {
+        parsed.entries.forEach(e => add(e.name, e.subfolders, e.item, false));
+    } else {
+        const saved = result.legacy && result.legacy.value === input.value ? result.legacy : null;
+        const match = saved ? (saved.name ? listed(saved.name) : null)
+            : (/^[\x20-\x7e]+$/.test(parsed.legacy) && !parsed.legacy.includes('&') ? listed(parsed.legacy) : null);
+        if (match) add(match.name, false, null, false);
+        else add(saved ? saved.value : parsed.legacy, false, null, true);
+    }
+
+    const coverOf = f => {
+        for (const e of draft.values()) {
+            if (e.subfolders && e.folder && e.folder !== f && e.folder.delimiter && f.name.startsWith(e.folder.name + e.folder.delimiter)) return e;
+        }
+        return null;
+    };
+    const indent = depth => 'padding-inline-start:' + (8 + depth * 22) + 'px';
+    const treeHtml = () => {
+        const top = missing.map((m, i) => {
+            const on = draft.has(m.key);
+            return '<div class="ui-set-tree-node is-missing" style="' + indent(0) + '">' +
+                '<label class="ui-set-tree-pick"><input type="checkbox" class="ui-check" data-missing="' + i + '"' + (on ? ' checked' : '') + '>' +
+                SETTINGS_FOLDER_ICON + '<span class="ui-set-tree-name" dir="auto">' + uiEntityAttr(m.entry.name) + '</span></label>' +
+                (m.entry.subfolders ? uiTag(i18n.t('With subfolders'), 'info') : '') + uiTag(i18n.t('Not found on the server'), 'warn') + '</div>';
+        }).join('');
+        return top + rows.map((row, i) => {
+            const f = row.f;
+            const own = draft.get(f.name);
+            const cover = coverOf(f);
+            const subs = !!(own && own.subfolders) && !cover;
+            const name = '<span class="ui-set-tree-name" dir="auto">' + uiEntityAttr(row.label) + '</span>';
+            const pick = f.selectable !== false
+                ? '<label class="ui-set-tree-pick"><input type="checkbox" class="ui-check" data-pick="' + i + '"' + (own || cover ? ' checked' : '') + (cover ? ' disabled' : '') + '>' + SETTINGS_FOLDER_ICON + name + '</label>'
+                : '<span class="ui-set-tree-pick"><span class="ui-set-tree-gap"></span>' + SETTINGS_FOLDER_ICON + name + '</span>';
+            const subsBox = f.can_have_children && !cover && ((kids.get(f) || []).length > 0 || subs)
+                ? '<label class="ui-set-tree-subs' + (subs ? ' is-on' : '') + '"><input type="checkbox" class="ui-check" data-subs="' + i + '"' + (subs ? ' checked' : '') +
+                    ' aria-label="' + uiEntityAttr(i18n.t('{0} with subfolders', f.name)) + '">' + i18n.th('With subfolders') + '</label>'
+                : '';
+            return '<div class="ui-set-tree-node' + (cover ? ' is-covered' : '') + (f.selectable === false ? ' is-noselect' : '') + '" style="' + indent(row.depth) + '" title="' + uiEntityAttr(f.name) + '">' + pick + subsBox + '</div>' +
+                (subs ? '<p class="ui-set-tree-future" style="padding-inline-start:' + (38 + row.depth * 22) + 'px">' + i18n.th('Subfolders added later are read too.') + '</p>' : '');
+        }).join('');
+    };
+
+    const unreadable = Number(result.unreadable) || 0;
+    body.innerHTML = '<p class="ui-set-tree-intro">' + uiEntityAttr(i18n.t('Folders in {0} on {1}', result.user || '', result.host || '')) + '</p>' +
+        (rows.length || missing.length ? '' : '<p class="ui-set-tree-msg">' + i18n.th('The server listed no folders.') + '</p>') +
+        '<div class="ui-set-tree" data-folder-tree></div>' +
+        (unreadable > 0 ? '<p class="ui-set-tree-note">' + uiEntityAttr(i18n.tn(unreadable, "{0} folder could not be read from the server's folder list.",
+            "{0} folders could not be read from the server's folder list.", unreadable.toLocaleString())) + '</p>' : '');
+    foot.innerHTML = '<span class="ui-set-tree-sum" aria-live="polite"></span>' +
+        '<button type="button" class="ui-btn" data-folders-close data-cancel>' + i18n.th('Cancel') + '</button>' +
+        '<button type="button" class="ui-btn ui-btn-primary" data-folders-apply>' + i18n.th('Use these folders') + '</button>';
+    const tree = body.querySelector('[data-folder-tree]');
+    const sum = foot.querySelector('.ui-set-tree-sum');
+    const apply = foot.querySelector('[data-folders-apply]');
+    foot.querySelector('[data-folders-close]').addEventListener('click', close);
+
+    const redraw = () => {
+        const active = document.activeElement && tree.contains(document.activeElement) ? document.activeElement : null;
+        const focusKey = active ? ['pick', 'subs', 'missing'].map(k => active.dataset[k] !== undefined ? '[data-' + k + '="' + active.dataset[k] + '"]' : '').join('') : '';
+        tree.innerHTML = treeHtml();
+        if (focusKey) tree.querySelector(focusKey)?.focus();
+        const blocking = [...draft.values()].find(e => e.legacy);
+        const now = rows.filter(row => row.f.selectable !== false && (draft.has(row.f.name) || coverOf(row.f))).length;
+        const later = [...draft.values()].filter(e => e.subfolders && e.folder).length;
+        apply.disabled = !draft.size || !!blocking;
+        sum.classList.toggle('is-blocked', apply.disabled);
+        sum.textContent = blocking ? i18n.t('Uncheck {0} to save a new choice.', blocking.name)
+            : !draft.size ? i18n.t('Choose at least one folder.')
+            : !later ? i18n.tn(now, '{0} folder now', '{0} folders now', now)
+            : later === 1 ? i18n.tn(now, '{0} folder now, plus new subfolders of one folder', '{0} folders now, plus new subfolders of one folder', now)
+            : i18n.tn(now, '{0} folder now, plus new subfolders of {1} folders', '{0} folders now, plus new subfolders of {1} folders', now, later);
+    };
+
+    tree.addEventListener('change', event => {
+        const box = event.target;
+        if (!box || box.type !== 'checkbox') return;
+        if (box.dataset.missing !== undefined) {
+            const m = missing[Number(box.dataset.missing)];
+            if (box.checked) draft.set(m.key, m.entry); else draft.delete(m.key);
+        } else if (box.dataset.pick !== undefined) {
+            const f = rows[Number(box.dataset.pick)].f;
+            if (!box.checked) draft.delete(f.name);
+            else if (!draft.has(f.name)) draft.set(f.name, { name: f.name, subfolders: false, item: null, folder: f, legacy: false });
+        } else if (box.dataset.subs !== undefined) {
+            const f = rows[Number(box.dataset.subs)].f;
+            const own = draft.get(f.name);
+            if (box.checked) {
+                const below = f.name + (f.delimiter || '');
+                [...draft.keys()].forEach(key => { if (f.delimiter && key !== f.name && key.startsWith(below)) draft.delete(key); });
+                draft.set(f.name, own ? { ...own, subfolders: true, item: own.subfolders ? own.item : null }
+                    : { name: f.name, subfolders: true, item: null, folder: f, legacy: false });
+            } else if (own) {
+                if (f.selectable === false) draft.delete(f.name);
+                else draft.set(f.name, { ...own, subfolders: false, item: own.subfolders ? null : own.item });
+            }
+        }
+        redraw();
+    });
+
+    apply.addEventListener('click', () => {
+        if (apply.disabled) return;
+        const order = [];
+        missing.forEach(m => { if (draft.get(m.key) === m.entry) order.push(m.entry); });
+        const seen = new Set();
+        folders.forEach(f => {
+            const e = draft.get(f.name);
+            if (e && !seen.has(e)) { seen.add(e); order.push(e); }
+        });
+        if (!order.length) return;
+        input.value = JSON.stringify(order.map(e => e.item !== null ? e.item : (e.subfolders ? { name: e.name, subfolders: true } : e.name)));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        settingsShowFolders(input);
+        close();
+    });
+
+    redraw();
 }

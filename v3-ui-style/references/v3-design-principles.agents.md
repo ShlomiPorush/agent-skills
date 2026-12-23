@@ -8,10 +8,10 @@ Two parts: this file (look, layout, components, copy, behavior principles, proce
 
 1. **The accent is the ink.** No brand colour. Primary buttons, active chips, active tabs and the active nav item use the text colour (near black in light, near white in dark).
 2. **Colour means status, never decoration.** Green = ok, amber = warning, red = failure, pink = spam (or one domain specific category), blue = info and focus; v3 also gives mail direction three colours of its own (`--ui-dir-in`, `--ui-dir-out`, `--ui-dir-int`). Do not add colour for any other reason. No purple.
-3. **Flat surfaces.** A panel is set apart from the page by a tinted background, not by a border or shadow. Shadows only on floating layers (popover, menu, toast, dialog).
+3. **Flat surfaces.** Inside the page, a panel is set apart by a tinted background, not by a border or shadow. The one framed surface is the page itself: beside the navigation it is a panel with a hairline on a quieter tone (NL-22). Shadows only on floating layers (popover, menu, toast, dialog).
 4. **Dense on purpose.** Body 14px, controls 34px high, 14px gap between blocks. Admin screens show a lot of data.
 5. **Strong type contrast.** Large heavy page title, small quiet body, large numbers for key figures.
-6. **Nothing disappears without an explanation.** A control that needs something missing (API key, permission, setting, disabled feature) is replaced by a locked area that says what is missing, why it matters, and links to where it is set.
+6. **Nothing disappears without an explanation.** A control that needs something that can be set (an API key, a password, a setting) is replaced by a locked area that says what is missing, why it matters, and links to where it is set. What the person may not use, and a feature that is switched off, is not offered at all; its address says why (FB-1, NL-11, FS-28).
 7. **Direction aware by default.** Logical CSS properties only. RTL must work without a separate stylesheet.
 
 ## Tokens
@@ -50,6 +50,16 @@ Starting values (neutrals have a slight green tint; keep them, replace status co
     --ui-fail: #C42B1C;
     --ui-spam: #A62A63;
     --ui-info: #1F5FBF;
+
+    --ui-ok-text: color-mix(in srgb, var(--ui-ok) 70%, var(--ui-ink));
+    --ui-warn-text: color-mix(in srgb, var(--ui-warn) 70%, var(--ui-ink));
+    --ui-fail-text: color-mix(in srgb, var(--ui-fail) 70%, var(--ui-ink));
+    --ui-spam-text: color-mix(in srgb, var(--ui-spam) 70%, var(--ui-ink));
+    --ui-info-text: color-mix(in srgb, var(--ui-info) 70%, var(--ui-ink));
+    --ui-muted-text: color-mix(in srgb, var(--ui-muted) 70%, var(--ui-ink));
+    --ui-muted-on-tint: color-mix(in srgb, var(--ui-muted) 85%, var(--ui-ink));
+
+    --ui-page: var(--ui-panel);
 }
 
 .dark {
@@ -68,6 +78,8 @@ Starting values (neutrals have a slight green tint; keep them, replace status co
     --ui-fail: #FF6B61;
     --ui-spam: #F07FB0;
     --ui-info: #7DB3FF;
+
+    --ui-page: color-mix(in srgb, var(--ui-bg) 60%, #000);
 }
 
 :root { color-scheme: light; }
@@ -75,6 +87,7 @@ Starting values (neutrals have a slight green tint; keep them, replace status co
 ```
 
 - Status tints: derive backgrounds from the status colour with `color-mix(in srgb, var(--ui-ok) 14%, transparent)` (12 to 15%). This works in both themes without extra tokens.
+- Text on a tint of its own colour (tags, banners, counters, verdicts) takes the `--ui-*-text` token, not the status colour: the plain colour falls below 4.5:1 there. Dots, bars, borders and text on a plain surface keep the status colour. Muted text on a selected row takes `--ui-muted-on-tint` (FB-14).
 - Dark status colours are lighter and more saturated than light ones. Give every status colour a separate dark value; check contrast in both themes.
 - Prefix every component class (`ui-`) so it cannot collide with utility classes during a migration.
 
@@ -84,7 +97,7 @@ Define this scale as tokens and do not add sizes outside it.
 
 | Level | Size | Weight | Letter spacing | Use |
 | --- | --- | --- | --- | --- |
-| H1 | 28px | 800 | -0.035em | Page title, line-height 1.1 |
+| H1 | 28px | 800 | -0.035em | Page title, line-height 1.1; 20px and line-height 1.2 in the top bar |
 | Key figure | 22 to 26px | 750 | -0.02em | KPIs and stats |
 | Item title | 19px | 700 | -0.01em | Title in a detail view |
 | H2 | 16px | 650 (dialog and sheet titles 700) | -0.01em (dialog and sheet titles 0) | Dialog and section titles |
@@ -118,15 +131,16 @@ Depth has three levels only: none (page and panels), floating (`0 12px 32px rgb(
 
 | Width | Navigation | Counters | Content padding |
 | --- | --- | --- | --- |
-| above 1100px | 240px sidebar: brand (the product's logo and name; OT-14 says where it shows), status card, labelled groups, tools at the bottom | Number in an amber or red tag | 22px top, 28px sides |
-| 761 to 1100px | 72px icon rail, no labels, flyout names on hover | 8px dot | 22px |
-| up to 760px | 56px top bar with blur and the logo at its start, 64px bottom tab bar, every other page in a "More" bottom sheet | Red pip; the Needs attention bell in the top bar | 16px top, 12px sides |
+| above 1100px | 60px top bar across the window: brand (the product's logo and name, OT-14), the page's title, search and the page's actions (NL-6). 240px sidebar: status card, labelled groups, and at the foot the version line, the account button with its menu and the theme button (NL-21); it folds to a 72px icon rail and remembers it (NL-7) | Number in an amber or red tag (a dot in the folded rail) | 22px top, 28px sides |
+| 761 to 1100px | The same top bar; 80px rail, each page's name under its icon (NL-7) | 8px dot | 22px |
+| up to 760px | 56px top bar with blur, the logo at its start and the theme button at its end, 64px bottom tab bar, every other page in a "More" bottom sheet with Sign out as its last action (NL-9) | Red pip; the Needs attention bell in the top bar | 16px top, 12px sides |
 
+- **The page is a raised panel (from 761px).** The window, the sidebar and the top bar share the quiet tone `--ui-page`; the page sits on them on `--ui-bg` with a `--ui-line` hairline on top and both sides, 12px top corners and an 8px gap at the end side, down to the window's bottom. Phones stay flat (NL-22).
 - Active nav item: full accent fill plus `aria-current="page"`, not a coloured line.
 - Nav counters appear only when there is something to act on; colour follows severity.
-- Phone: add `env(safe-area-inset-bottom)` to the tab bar and the bottom padding; sheets open above the tab bar; touch targets at least 44px.
-- **Page structure:** H1 with a help button beside the title and a one line muted description under it, page actions aligned to the bottom on the opposite side; then tabs and filters; then a column of panels with `--ui-gap`. Two column dashboards use `minmax(0, 1.9fr) minmax(260px, 1fr)`.
-- **Narrow screens reorder by priority, not by DOM order.** Collapse columns (`display: contents`) and move "needs attention" first with `order`.
+- Phone: add `env(safe-area-inset-bottom)` to the tab bar and the bottom padding; sheets open above the tab bar. Controls keep their 28 to 34px size on touch; items of the More sheet and the tab bar are at least 44px high, and only controls under 24px grow (MO-5).
+- **Page structure:** from 761px the H1 (at 20px), its help button and the page actions sit in the top bar, and the page starts with breadcrumbs and a one line muted description (NL-6); on a phone they head the page itself, with the H1 at 28px (21px beside icon buttons; 24px and 18px up to 380px wide). Then tabs and filters; then a column of panels with `--ui-gap`. Two column dashboards use `minmax(0, 1.9fr) minmax(260px, 1fr)`.
+- **Narrow screens go by priority.** When columns collapse to one, "needs attention" comes first. Write the DOM in that order and place the wide columns with the grid, so what is seen, read and tabbed to keeps one order; v3's own `order` reorders do not (see Interaction rules).
 - **List, detail views:** three panes (filters 212px, list 300 to 380px, reading pane) from 1280px; below 1280px the filters become picker buttons above the list; below 1000px the reading pane goes away, the list stands alone and an item opens as a dialog (a sheet on phones). On wide screens open the first item automatically and mark the open row.
 - Phones: the page scrolls as one, tabs become sticky; secondary filters fold behind a "Filters" button (search, Apply and Clear stay); inputs use 16px font so iOS does not zoom; actions move under the text, aligned with the text column.
 
@@ -137,11 +151,14 @@ Build every page from a small component set. Add a new component only when no ex
 - **Panel with rows** is the base unit: `--ui-panel` background, 12px radius, no border, no shadow. Header: 15px/650 title, muted count beside it, an underlined "more" link on the far side. Rows are separated only by a 1px top border. Lists, tables, key value facts and alerts all use this shape.
 - **Table:** CSS grid with a per table `--ui-cols`; muted 12.5px header; cells truncate with ellipsis and show the full value in a tooltip; numbers align to `end`; minimum width 560px with horizontal scroll, or stacked rows on phones.
 - **Key value row:** muted label at the start, value 650 weight at the end.
-- **Alert row:** 4px status colour bar, text, one action.
+- **Alert row:** no coloured bar; a severity tag, a title and one short line; its action buttons, then an X that dismisses in a slot every row keeps, so buttons and Xs line up; on touch a sideways swipe presses the X. The bell's rows have no action buttons (FB-19).
 - **Item with status:** 3px status edge on `border-inline-start`; the ok edge at 55% opacity so healthy rows stay quiet.
 - **KPIs:** large number over a muted label; draw cell lines with `outline` so an incomplete last row leaves no grey block. A KPI row belongs where its figures drive a decision on that page (Dashboard, Status, a period summary such as Mailbox Stats). A list page has no KPI row: the counts of its own rows are its count line (TB-17) and the hints in its filter options (MP-1), and a count of another page's items stays on that page.
 - **Meter:** 6px high, colour by threshold.
 - **Buttons:** default has a `--ui-line` border that darkens to muted on hover. At most one primary (accent fill) per area. Danger is red text (`.ui-btn-danger`); a red fill (`.ui-btn-danger-solid`) is kept for bulk deletes and for the confirm button of a destructive question. Icon button 34x34, no border.
+- **Address, IP, domain:** one dotted-underlined button that opens a card about the value, the same everywhere, with a separate copy icon (OT-20, FB-12).
+- **Account menu:** everything about the person and the app (theme, language, documentation, Sign out) in one menu from the account button, not a row of icons (NL-21).
+- **Info button:** a setting has at most two short sentences under its name; the longer explanation opens from a small info button beside it (FS-26, MP-12).
 - **Tag vs chip:** a tag shows status (6px radius, 12px/700, not clickable). A filter chip is a filter choice shown in a row (pill, 30px high, small count inside, active state in `aria-pressed`), used only where MP-1 allows it; any other list filter, status included, is a drop-down (MP-1). Never mix the two.
 - **Fields:** 34px, `--ui-bg` background even inside a panel, accent border on focus, muted 12.5px/600 label above.
 - **Tabs:** 2px accent underline on the active tab, others muted; scroll sideways instead of wrapping.
@@ -154,8 +171,9 @@ Build every page from a small component set. Add a new component only when no ex
 
 ### States: no area is ever blank
 
-- **Loading:** 24px spinner with a short muted sentence. Never show stale data without an indicator.
-- **Empty:** one bold factual sentence about what is missing, a muted line under it.
+- **Loading:** 24px spinner with a short muted sentence, both invisible for the first 300ms so a quick load does not flash; after 8 seconds a second line says it takes longer than usual (FB-6). Never show stale data without an indicator.
+- **Empty:** one bold factual sentence about what is missing, a muted line under it. With filters on, it offers Clear filters; without, it says what will show up here (FB-5).
+- **Failed:** the reason in plain words and Try again (FB-3, FB-21). A failed read is never shown as 0, as "none" or as current: a figure keeps its last value and says "Could not update", or says Unknown (FB-8).
 - **Locked:** dashed border, lock icon, title, what is missing and why, and a button to where it is set.
 - **Banner:** page level notice in the status colour on a 12 to 14% tint; title coloured, body in ink.
 
@@ -166,7 +184,7 @@ Build every page from a small component set. Add a new component only when no ex
 - **Thresholds are fixed and documented** (example: pass rate green from 95%, amber from 80%, red below; storage amber above 75%, red above 90%).
 - Thousands separators on every count (`toLocaleString()`); a network's size stays a plain figure, since a separator there changes with the browser's language (FW-3).
 - Times in the application's configured time zone, not the browser's, written by one set of helpers in the date and time formats picked in Settings (24-hour clock by default, numbers instead of month names); a page never formats a date itself, and a test enforces it (FW-9). In lists: time only for today, day and month earlier this year, the whole date before.
-- IDs, addresses and IPs in mono and **click to copy**: faint background and copy icon on hover; copies the full value (not the truncated one); the icon turns into a check for 1.5s; a toast says "Copied: <value>".
+- IDs, addresses and IPs in mono. An ID copies on click: faint background and copy icon on hover. A value that opens its card (OT-20) copies from the icon beside it. Both copy the full value (not the truncated one), turn the icon into a check for 1.5s and say "Copied: <value>" in a toast (FB-12).
 - **Every count is a link** to the list it counts, filtered exactly.
 - **User content keeps its own direction:** `dir="auto"` on the element and the text wrapped in `<bdi>`. Hex colours and other values that start with a neutral character also need an LTR isolate inside RTL text. A field the user types an LTR value into (a number, an email address, an IP, a host, a URL) follows RT-6 instead.
 - Escape everything that comes from the server. Country flags are local PNG images, never emoji (Windows shows flag emoji as two letters).
@@ -174,14 +192,14 @@ Build every page from a small component set. Add a new component only when no ex
 
 ## Motion, interaction, accessibility
 
-- Motion explains a state change and nothing else. Default 0.15s ease (chevrons, switches, grip, background colour); 0.12s for tooltips and flyouts; 0.2s ease for sheet and dialog movement (0.2s ease-out for the phone More sheet); 2s flash on a search target. Full inventory in AX-8. Animations are part of the design: they stay when the system asks for reduced motion (the owner turns animations off in the operating system and still wants them in the app), so add no reduced-motion override.
+- Motion explains a state change and nothing else. Default 0.15s ease (chevrons, switches, grip, background colour); 0.12s for tooltips and flyouts; 0.2s ease for sheet and dialog movement (0.2s ease-out for the phone More sheet); 2s flash on a search target. Full inventory in AX-8. Animations are part of the design: they stay when the system asks for reduced motion, so add no reduced-motion override.
 - Hover: 4 to 6% accent tint on clickable rows only. Gate every hover style behind `@media (hover: hover)` so tapped items do not stay grey (v3 gates all of them, Tailwind included); split a rule that also styles `:focus-visible`, and leave ungated a tooltip that is the only way to read a value, so a tap shows it. The copy icon appearing on hover is a hover cue on purpose; do not show it all the time.
 - State lives in ARIA, not only in classes: `aria-pressed`, `aria-current`, `aria-expanded`. Style by the attribute.
 - Every page, tab, open item and filter is reflected in the URL so it can be bookmarked, shared and reloaded. Old URLs redirect to the matching screen.
-- Persist preferences in `localStorage` (v3 keeps the theme, the collapsed nav and the log viewer's newest-first order). A table's header sort lives in memory: it survives refreshes, not page loads (TB-3).
+- Persist preferences in `localStorage` (v3 keeps the theme, unless it follows the system, the collapsed nav and the log viewer's newest-first order). A table's header sort lives in memory: it survives refreshes, not page loads (TB-3).
 - There is no Refresh button: the open page updates by itself, at a pace that fits how often its data changes (30 seconds for most pages, a minute or five minutes for slower data), draws only what changed, and never moves an open item or redraws what the user works in (SV-10, SV-6, SV-13). It runs only while its page is open and stops when leaving; a hidden browser tab reads nothing and catches up once when shown; a read that fails keeps what is shown. Needs attention is the exception: it refreshes on every page, for the header bell (NL-19).
-- Focus: `:focus-visible` with a 2px `--ui-focus` outline and 2px offset. Escape closes the topmost floating layer only, and Back does the same at every width, the phone back gesture included (DS-8, DS-10); a confirm dialog puts the focus on its confirm button, so Enter confirms, but a question that drops work (Discard, Leave) or picks between outcomes puts it on the safe button, so Enter keeps the work; arrow keys move through menus and flyouts.
-- RTL: only logical properties (`margin-inline-start`, `padding-inline-end`, `inset-inline-start`, `border-inline-start`, `text-align: start | end`). Add an explicit RTL rule only for things that do not flip by themselves (`translateX` of a switch knob, a directional chevron, a side inset shadow, and a field whose value is LTR by nature: numbers, email addresses, IPs, hosts, URLs keep `dir="ltr"` and align right under RTL through one shared `:dir(rtl)` rule, RT-6). Test full RTL in the browser; the source project was English only.
+- Focus: one rule for the whole app, `:where(:focus-visible)` with a 2px `--ui-focus` outline and 2px offset, so no element is left without a ring (AX-1). Escape closes the topmost floating layer only, and Back does the same at every width, the phone back gesture included (DS-8, DS-10); a confirm dialog puts the focus on its confirm button, so Enter confirms, but a question that drops work (Discard, Leave) or picks between outcomes puts it on the safe button, so Enter keeps the work; arrow keys move through menus and flyouts.
+- RTL: only logical properties (`margin-inline-start`, `padding-inline-end`, `inset-inline-start`, `border-inline-start`, `text-align: start | end`). Add an explicit RTL rule only for things that do not flip by themselves (`translateX` of a switch knob, a directional chevron, a side inset shadow, and a field whose value is LTR by nature: numbers, email addresses, IPs, hosts, URLs keep `dir="ltr"` and align right under RTL through one shared `:dir(rtl)` rule, RT-6). Test full RTL in the browser; v3 ships English and Russian and no RTL language.
 
 ## Copy
 
@@ -191,7 +209,8 @@ Build every page from a small component set. Add a new component only when no ex
 - Success toast: what happened, with the value ("IP 1.2.3.4 added to the allowlist"). Error toast: what failed, then the server's reason.
 - Action names are verbs (Release, Check now, Fetch reports), never "OK" or "Submit". Panel titles are short nouns (Needs attention, Blocked senders).
 - Numbers instead of vague words ("3 need a DNS change", not "some domains have issues").
-- One term per concept everywhere; a repeated sentence is one shared constant.
+- One term per concept everywhere; a repeated sentence is one shared constant. Texts go through one translation catalogue as whole sentences with placeholders, never glued pieces (RT-8).
+- A permanent delete says "This cannot be undone." in its question (DS-12).
 - No exclamation marks, no emoji. Quiet and factual.
 - In a redesign, keep the existing wording of toasts, confirmations and empty states unless a change is decided.
 
@@ -199,17 +218,17 @@ Build every page from a small component set. Add a new component only when no ex
 
 The look is half of the style; the other half is how things behave. These rules record the micro-interactions of v3: how sheets open and grow, what Escape and Back close, what survives a refresh, how search moves under the keyboard. Many took several iterations to get right. Replicate them, not only the tokens.
 
-**Every behavior has a full rule in the area files under `references/behaviors/`** (234 rules in 16 areas, with exact values, keyboard and screen reader behavior, the pitfalls from earlier attempts and v3 code references). Before building or changing a dialog, sheet, table, form, search, menu, live view or navigation, read the area's file. This chapter holds what applies everywhere: the principles, the signature behaviors, the interaction rules v3 follows since its fixes and what not to copy.
+**Every behavior has a full rule in the area files under `references/behaviors/`** (255 rules in 16 areas, with exact values, keyboard and screen reader behavior, the pitfalls from earlier attempts and v3 code references). Before building or changing a dialog, sheet, table, form, search, menu, live view or navigation, read the area's file. This chapter holds what applies everywhere: the principles, the signature behaviors, the interaction rules v3 follows since its fixes and what not to copy.
 
 ### Behavior principles
 
-1. **Locked, not hidden.** A control that cannot work stays and says what is missing and where to set it. (FB-1, FS-7, SV-5)
+1. **Locked, not hidden.** A control that waits for something that can be set stays and says what is missing and where to set it; one the person may not use is not offered. (FB-1, FS-7, SV-5)
 2. **Nothing is lost in a rebuild.** Every id, handler and gated state of the old screen is kept, verified with an inventory and a catalog check. (OT-7, FS-9, FS-11)
 3. **Never redraw what someone is working on.** Timers and background refreshes skip open windows, unsaved changes, focused fields and selected text in the part they would redraw, checked again when the answer arrives; when they do redraw, the focus, the row in view, checked rows and open rows stay; sheets keep their scroll; new lines and new mail never take away a text selection or the reader's place, they are offered at the edge instead. Prefer a narrow guard to one that blocks real updates. (SV-6, SV-13, DS-7, TB-10, TB-12, FS-16, MP-2, LD-2, LD-14, LD-15)
 4. **Back closes the thing on top, and no press is wasted.** Escape does the same on desktop. (DS-10, DS-8)
 5. **Everything has an address.** Tabs, sections, nested levels and old addresses; when an address names nothing, correct it instead of stacking a new history entry. (NL-3, NL-4)
 6. **A number is the rows a click on it shows.** Counts follow the search and filters, come from the server when the client holds only part of the data, and are tested against each other. (TB-18, CH-2, TB-17, OT-10)
-7. **No data is not bad data.** "-" instead of 0%, "No mail in the last 30 days", "Not checked yet", since when the data starts, and unknown is never reported as "not enabled" or as a made-up 0: a source that did not answer says Unknown. (FB-8, FB-9, LD-12)
+7. **No data is not bad data.** "-" instead of 0%, "No mail in the last 30 days", "Not checked yet", since when the data starts, and unknown is never reported as "not enabled", as "no problems" or as a made-up 0: a source that did not answer says Unknown or keeps its last value and says it could not update. (FB-8, FB-9, NL-10, LD-12)
 8. **One shared component per behavior.** Locked area, save bar, sheet, picker, filter bar and the count helper are each built once and reused; a new page says "like Messages" instead of inventing a variant. Every popup comes from the builder of its kind or keeps its frame in the HTML, the few that differ are listed with a reason, and a test fails on any other. (OT-2, FB-1, SV-1, DS-2, MP-1, TB-17, FW-3, DS-24)
 9. **Remove friction.** Whole rows and whole switch rows are clickable; fields are editable at once without an Edit mode; a pick from a list is added at once and closes its panel; the page reloads only when it must; a secret is asked for only when the user starts replacing it or changes its server; an action the server can take back acts at once and offers Undo instead of asking first. (TB-8, FS-1, SV-1, FS-15, MP-1, SV-4, FS-3, FS-5, DS-20, FB-16)
 10. **Wording.** Say what happened and what to do next; plain verbs for actions ("Fetch reports", "Ban 1w"); correct singular and plural ("1 entry"); names that cover what a setting really does; help titles as words; drop hints that only explain the page; email subjects without emoji; short tooltips. (FW-7, FW-8, FB-3, FB-4, SV-5, SV-12, FW-3, RT-4, EM-5, MO-6)
@@ -228,7 +247,7 @@ The behaviors that make the style feel like v3. Short form; the full rule with e
 - **Reading gauge (DS-5).** In help and release-notes dialogs the grip plus head fills from the start side with a faint accent tint as the text is read. A text that does not scroll shows no gauge.
 - **Fresh opening (DS-6).** Every opening starts at the top, on the first tab. Every close clears the state of that opening.
 - **Top layer only (DS-8, DS-10).** Escape and the Back button close only the topmost layer and stay on the page. Closing by hand removes the extra history entry, so the next Back really leaves.
-- **Whole toggle row (FS-1).** The whole row of an on/off setting is the `<label>` of its switch.
+- **Whole toggle row (FS-1).** The whole row of an on/off setting is the `<label>` of its switch; only a row with an info button limits the label to its name.
 - **Secrets on demand (FS-3).** A stored secret shows "Stored" with Replace and Remove. The password field appears only on Replace, and an unchanged secret is never sent again.
 - **Header sort (TB-1).** Clicking any column header sorts by it: numbers high to low first, text A to Z first, each click reverses. The label is a button (Enter and Space sort); a real column header (`th`) carries `aria-sort`, a div list header says its order in words and draws its arrow from `data-sort-state`; opt out with `data-nosort`.
 - **One Sort button per list (TB-28).** Every list whose header row can hide has one Sort button at every size, beside its search or at the end of its header row: a menu with Sort by and Order, worded per column, in one state with the headers; a dot shows an order other than the default.
@@ -242,45 +261,42 @@ The behaviors that make the style feel like v3. Short form; the full rule with e
 - **A calendar of days (CH-12).** One square per day over the data kept, its colour by rate and its strength by volume; one Tab stop with arrows by day and week; time runs left to right in both directions.
 - **Needs attention from every page (NL-19).** A bell in the header counts every open item, red, amber or plain by the worst of them, and opens the same list with the same actions: a window under the bell, a sheet on a phone. A check that cannot run keeps what it showed and says so instead of all clear.
 - **Dates the user's way (FW-9).** Every date and time goes through one set of helpers that follow the Date Format and Time Format settings; a date cell sorts by its instant, not its text.
-- **Click to copy (FB-12).** Every ID, address and IP copies on click, shows "Copied: value" and turns its icon into a check for `1500ms`. Inside a clickable row, copying does not open the row.
+- **Click to copy (FB-12).** Every ID copies on click, shows "Copied: value" and turns its icon into a check for `1500ms`. Inside a clickable row, copying does not open the row.
+- **A card for every address, IP and domain (OT-20).** The value opens one card, above whatever is open: facts, a status sentence, what needs attention, one activity chart and up to four actions.
+- **One press at a time (FB-20).** While an action runs its button is off and says what it does ("Saving..."); a second press does nothing.
+- **Several choices in one filter (MP-1).** A plain click picks one value of a list filter; Ctrl or Cmd click, or each tap in the picker, adds and removes values, and the button reads the first with "+N".
+- **An idle session asks first (FS-27).** "Are you still there?" counts down before the sign-out, and the sign-in page says why a session ended.
 
-### Interaction rules v3 follows since its interaction fixes
+### Interaction rules
 
-These were gaps in v3 until the interaction fixes (October 2026), the layers F to J (#474 to #483) and #484 to #494. v3 meets them now, except where an item says it is still open; build all of them from the start. The full rules are in the area files under the IDs given.
+Build all of these from the start; most were gaps in v3 once. v3 meets them now, except where an item says it is still open. The full rules are in the area files under the IDs given.
 
-- **Animations stay.** Do not turn them off under `prefers-reduced-motion`: the owner wants them even with the system setting on (AX-8).
 - **Hover only with a pointer, everywhere.** Gate every hover style with `@media (hover: hover)`, including utility frameworks, so a tapped button, facet or tab does not stay shaded on touch; keep focus styles ungated and keep a value-only tooltip reachable by tap (MO-4).
-- **RTL without exceptions.** Use logical properties for every inset, padding, margin, radius, shadow and position computed in JS. An edge mark drawn with an inset shadow gets an RTL counterpart, a flyout opens toward the side its sidebar is on, and `[dir="auto"]` text aligns with the page (left, or right under RTL). Keep geometry physical where it is geometry: centring by `left: 50%` and `translateX(-50%)`, and charts, which read left to right in both directions (`direction: ltr` on the chart). Check that LTR does not move: compare the bounding box of every element before and after. v3 is English today; it was checked with `dir="rtl"` forced.
+- **RTL without exceptions.** Use logical properties for every inset, padding, margin, radius, shadow and position computed in JS. An edge mark drawn with an inset shadow gets an RTL counterpart, a flyout opens toward the side its sidebar is on, and `[dir="auto"]` text aligns with the page (left, or right under RTL). Keep geometry physical where it is geometry: centring by `left: 50%` and `translateX(-50%)`, and charts, which read left to right in both directions (`direction: ltr` on the chart). Check that LTR does not move: compare the bounding box of every element before and after. v3 ships no RTL language; it was checked with `dir="rtl"` forced.
 - **Header sort reachable by keyboard and on phones.** Make sortable headers buttons that sort on Enter and Space; keep `aria-sort` on a real column header and say the order in words on a div list. Stacked phone tables hide the header row, so every such list gets one Sort button at every size, in one state with the headers; tables in help text do not sort (TB-1, TB-28).
-- **Every clickable row is focusable.** Rows, journey headers and list items that open on click get `tabindex="0"`, a role and both Enter and Space; a row that holds controls of its own opens from a chevron button instead, so no control sits inside another (AX-5).
+- **Every clickable row works from the keyboard.** A row with no other control gets `tabindex="0"`, a role and both Enter and Space. A row that holds controls of its own stays a plain element with one real button inside that opens it (`.ui-row-open`, named for the whole action), so no control sits inside another; a row with a detail under it opens from its chevron (AX-5). Still open in v3: the Security address rows keep `role="button"` around their buttons, and an alert row in the bell opens by click only.
 - **Focus management in every dialog and sheet.** Move focus into the dialog or sheet when it opens, keep it inside while open (make the rest `inert` rather than trapping Tab), and return it to the trigger on close. One Escape handler closes only the top layer; every dialog closes on Escape (DS-8, DS-2, DS-12).
 - **Complete semantics.** The search input points to its active result with `aria-activedescendant`; dialog tab buttons use `role="tab"`; every dialog has `role="dialog"`; loading blocks have `role="status"`; icon-only controls have an accessible name (a `title` alone counts as one, but an `aria-label` is clearer); a status shown only as a coloured dot has a spoken name.
-- **No result only in colour (still open in v3).** Result states on buttons carry text or an icon, not colour alone; keep the visual order equal to the DOM order, or set the reading order explicitly. v3 named its colour-only status dots, but some button result states are still colour only and the dashboard and DMARC reorders still make the visual order differ from the DOM order. The copy icon stays a hover cue (copying works by click or tap anyway).
-- **Unsaved changes are protected.** Ask before leaving the page or navigating inside the app with unsaved changes (`beforeunload` plus one guard in the router, Back and Forward included, without changing the history), ask before a typed dialog drops its changes, and check fields on the client, naming the field, before the save round trip (SV-1, DS-9).
-- **Login helps the user.** A show-password toggle, a Caps Lock warning and an announced error (FS-23).
+- **No result only in colour, and one reading order.** Result states on buttons carry text or an icon, not colour alone; a status shown as a dot has a spoken name. Keep the visual order equal to the DOM order, or set the reading order explicitly. Still open in v3: the phone and narrow reorders of the Dashboard, the DMARC page and the Security side column make the visual order differ from the DOM order.
+- **Unsaved changes are protected.** Ask before leaving the page or navigating inside the app with unsaved changes (`beforeunload` plus one guard in the router, Back and Forward included, without changing the history), ask before a typed dialog drops its changes, and check fields on the client before the save round trip, with the problem under its field and the focus on it, not in a toast (SV-1, SV-12, DS-9).
+- **Login helps the user.** A show-password toggle, a Caps Lock warning, an announced error, the reason when a session ended, and straight to the provider when it is the only way in (FS-23).
 - **The router updates `document.title`** for every page and tab, and restores each scrolling area's position on Back and Forward (NL-3).
 - **Toasts pause while hovered or focused** (FB-2).
 - **One backdrop rule per dialog kind, written down.** Windows without typed input close on a backdrop click, and only when the press started on the backdrop, so a text selection that ends outside keeps the window open; windows with typed input do not close on it (DS-9).
 - **A text selection is never an action.** The end of a selecting gesture (a drag, a double click, Shift+click) in a list row never opens the row (TB-8); a click on a log line selects the whole line with a Copy button, and new lines neither scroll it away nor trim it (LD-2, LD-14). Still open in v3: the Copy button is reached with a mouse only.
 - **Panels keep one size.** A panel draws its frame before the first answer and keeps its height through every period, zoom, picked item and failed load. A list panel is the exception: it is as tall as its items up to a cap, then scrolls inside with a count line, and at its end the page scrolls on (FB-17).
+- **Save only what changed.** A form sends the fields that differ from what it loaded, so two people do not undo each other's changes; a record changed meanwhile is refused, not overwritten (SV-15).
 - **Undo instead of a confirmation where the server can take an action back.** Dismissing alerts acts at once and offers Undo backed by a server receipt; a toast can carry one action and stays while it runs (FB-16, FB-2).
 - **One list at a time.** A list that loads more as it scrolls follows a cursor after the last row shown, drops what an older load still had on its way, and lets a failed next page wait for Try again (TB-6, SV-10).
 
 ### Do not copy
 
-Problems found in the v3 code at the snapshot `deb075d`. Do not reproduce them. Those marked fixed are correct in the code now; do not "fix" them again.
+Problems still in the v3 code at `9da78d47`. Do not reproduce them.
 
-- **Duplicate top-level function names in classic scripts.** dmarc.js declared `dmarcPolicyTag` twice; the later one won, so the all-domains table showed "Missing" in every row. One name, one function. Fixed: now `dmarcDomainPolicyTag` and `dmarcPolicyTag`.
-- **A live update that queries a selector the markup no longer renders.** Live service counts updated through `.font-mono` while the list rendered the count in `<small>` (logs-viewer.js:817 vs 123 at deb075d), so the badges never moved. Query by a data attribute the renderer sets. Fixed: the update now reads `small` (logs-viewer.js:829).
-- **Turning auto-scroll back on jumps to the bottom in newest-first order.** Follow must go to the newest line, wherever the order puts it. Fixed by #474: `setLogAutoScroll` goes to the newest edge for the button and for "N new lines" (logs-viewer.js:965-977).
-- **A default stated in three places that disagree** (Hide Zero Activity: the fallback is `false` at mailbox-stats.js:332 and `true` at mailbox-stats.js:532, and Reset at mailbox-stats.js:783-785 checks it under a comment that calls unchecked the default; still in the code). Define each default once.
-- **UTC written into a `datetime-local` input** with `toISOString().slice(0, 16)` (spam_filter.js:722, 771, 782 at deb075d). Format local time, or the app time zone, for local inputs. Fixed: `toZonedInputValue` (spam_filter.js:984, 1031, 1040; utils.js:538).
+- **A default stated in places that disagree** (Hide Zero Activity: the box starts checked at index.html:1178, but the fallback is `false` at mailbox-stats.js:282 and `true` at mailbox-stats.js:593). Define each default once.
 - **Overridden rules left in the stylesheet.** v3 keeps an earlier phone rule that makes dialogs full screen, overridden by the sheet rule, and an old content bottom padding superseded by the frame layout. Carry over only the rule that wins.
-- **A delivery key built from the wrong capture (at ab0f644, fixed by #491).** The message details mean to resolve Dovecot verdicts per LMTP delivery session, but the prefix regex lost its backslashes and the key takes the user, so two deliveries to one mailbox merge and a store in one cancels a pending discard in the other (message-details.js:598-631). Key each delivery on the session in the line prefix (OT-18); v3 does since #491, so do not "fix" it again.
-- **A padding reset that drops the safe-area inset (at 1d4f3e08, fixed by #509).** The message details sheet set its scroller to `padding: 0`, which beat the sheet rule that adds `env(safe-area-inset-bottom)`, so its last line sat under the phone home bar (ui.css:491, 3046). Keep the inset on whatever element scrolls (DS-11); v3 does since #509, so do not "fix" it again.
-- **A refresh that draws without comparing.** Status redraws each of its sections on every refresh the guard lets through, also when nothing changed (app.js:5326, 5391, 5706), and the Outbound suppression list and the Dashboard's Security card and system summary are read again and drawn on every refresh, with no check for selected text and without keeping the focus (spam_filter.js:23-34, 527-597; app.js:3315, 3379; still in the code). Compare with what is shown and draw only a change (SV-10).
-- **A failed refresh that wipes the last good value.** The Dashboard's blocklist figure turns into "-" with "Could not load" when one refresh fails (app.js:5653-5656), the figures at the top of Status do the same (app.js:5259, 5351, 5452, 5665), and a failed Security overview or suppression list read replaces its list with the error (security.js:82-85; spam_filter.js:591-595; still in the code). Keep the last good value and say it could not be updated.
-- **Breakpoint in the history disagrees with the code.** The docked reading pane docks at `min-width: 1000px` in the code; an older PR says 1200px. Use the code value.
+- **A refresh that draws without comparing.** Status redraws its sections on every refresh its guard lets through, also when nothing changed (app.js:5455, 5517, 5815), and so do the Outbound suppression list and the Dashboard's Security card and system summary, without keeping the focus (spam_filter.js:576-585; app.js:3362, 3448). Compare with what is shown and draw only a change (SV-10).
+- **A failed refresh that wipes the last good value.** The figures at the top of Status turn into "-" (app.js:5384, 5479, 5573, 5777), and a failed Security overview or suppression list read replaces its list with the error (security.js:65-68; spam_filter.js:585-589). Keep the last good value and say it could not be updated, as the Dashboard does (FB-8).
 
 ### Pitfall index
 
@@ -314,6 +330,12 @@ Browser and platform traps that cost v3 a fix. Check new code against them.
 - The SMTP 998-character line limit breaks HTML mid-tag; send base64 (EM-3).
 - `toLocaleString()` on a figure follows the browser's language, so a value a test or a user reads as one number changes ("4.096" or "4,096") (FW-3).
 - A date a page formats itself bypasses the user's format and the app's zone; scan for it in a test (FW-9).
+- Two top-level functions with one name in classic scripts: the later one wins silently. One name, one function, and a test.
+- A live update that looks for a class the markup no longer renders does nothing and reports nothing; query by a data attribute the renderer sets.
+- `toISOString().slice(0, 16)` puts UTC into a `datetime-local` field; format in the app's time zone (FW-9).
+- `padding: 0` on a sheet's scroller also drops its `env(safe-area-inset-bottom)` (DS-11).
+- Code that finds or sorts by a shown label breaks when the label is translated; use a key or a data attribute (RT-8, TB-1).
+- A double click on a button sends its action twice unless a guard holds the second press (FB-20).
 - A regex written inside a string or a template can lose its backslashes; test the key it builds against two inputs that must stay apart (OT-18).
 
 ## Process
@@ -328,19 +350,21 @@ Browser and platform traps that cost v3 a fix. Check new code against them.
 ## Checklist for every new page
 
 - [ ] No hex value, font size or spacing outside the tokens
-- [ ] Colour appears only as status, focus or direction
-- [ ] Loading, empty and error states exist for every area
-- [ ] Every control that depends on a permission or setting is replaced by a locked area with an explanation and a link
+- [ ] Colour appears only as status, focus or direction; text on its own tint uses the `--ui-*-text` tokens
+- [ ] Loading, empty and error states exist for every area: a delayed spinner, Clear filters on a filtered empty list, the reason in plain words with Try again; a failed read never shows as 0
+- [ ] A control that waits for a missing key or setting is a locked area with an explanation and a link; an action the person may not take, and a page that is switched off, is not offered (FB-1, NL-11)
 - [ ] Checked in light and dark, including native controls and charts
 - [ ] Checked at 1280px and up, in the rail range (up to 1100px) and on a phone (up to 760px)
-- [ ] Phone: actions under the text, secondary filters folded, 16px inputs, 44px touch targets
+- [ ] Phone: actions under the text, secondary filters folded, 16px inputs, touch sizes as MO-5 says
 - [ ] Picker and menu panels are placed as MP-5 says at every width; on a phone none is a bottom sheet or a docked panel
 - [ ] List filters follow MP-1 (drop-downs with counts as option hints; chips only where MP-1 allows them); a list page has no KPI row of its own counts (TB-17)
 - [ ] The product's own logo where OT-14 places it, never a generic icon
 - [ ] Logical properties only; user text of unknown direction has `dir="auto"`; fields with an LTR value (numbers, email addresses, IPs, hosts, URLs) have `dir="ltr"` and align right under RTL (RT-6)
 - [ ] Numbers use tabular figures and thousands separators (a network's size excepted, FW-3); dates and times use the app time zone and go through the format helpers
-- [ ] IDs and addresses in mono with click to copy
+- [ ] IDs in mono with click to copy; values that have a card open it and copy from their icon
+- [ ] Every action that writes runs once per press and shows its button busy; a save sends only what changed
 - [ ] Page state is in the URL
+- [ ] Texts go through the project's translation catalogue as whole sentences
 - [ ] All assets (fonts, libraries, images) are served locally
 - [ ] Focus visible from the keyboard; focus moves into a dialog or sheet and returns to its trigger
 - [ ] Escape and Back close only the top layer and leave no extra history step
