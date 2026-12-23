@@ -8,10 +8,9 @@
     <link rel="icon" type="image/svg+xml" href="/static/assets/icons/app-icon.svg">
     <meta name="theme-color" content="#0f172a">
     <style>.hidden{display:none}</style>
-    <link rel="stylesheet" href="/static/assets/css/utilities.css?v=1">
-    <link rel="stylesheet" href="/static/assets/css/ui.css?v=2">
+    <link rel="stylesheet" href="/static/assets/css/utilities.css?v=">
+    <link rel="stylesheet" href="/static/assets/css/ui.css?v=">
     <script>
-        // The theme the app uses, before anything is drawn
         (function () {
             const theme = localStorage.getItem('theme');
             if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -25,7 +24,7 @@
         <div class="ui-login-head">
             <img src="/static/assets/icons/app-icon.svg" alt="" class="ui-login-logo">
             <h1 class="ui-h1">Connect an agent</h1>
-            <p class="ui-muted" id="consent-app">mailcow Logs Viewer</p>
+            <p class="ui-muted" id="consent-app" translate="no">mailcow Logs Viewer</p>
         </div>
 
         <div id="consent-loading" class="ui-loading" role="status">Loading the request...</div>
@@ -85,6 +84,8 @@
             <div><b id="consent-done-title">Request answered</b><p>You can close this window and go back to the agent.</p></div>
         </div>
     </main>
-    <script src="/static/authorize.js?v=1"></script>
+    <script src="/static/i18n.js?v="></script>
+    <script src="/static/session-guard.js?v="></script>
+    <script src="/static/authorize.js?v="></script>
 </body>
 </html>

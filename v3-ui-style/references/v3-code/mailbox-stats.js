@@ -1,73 +1,45 @@
-// =============================================================================
-// MAILBOX STATISTICS - summary, per-mailbox accordion, date range picker
-// =============================================================================
-// Split out of app.js (phase 5). Classic script sharing the global scope;
-// loaded after utils.js and app.js in index.html.
-
-// =============================================================================
-// MAILBOX STATISTICS - REDESIGNED WITH MESSAGE COUNTS
-// =============================================================================
-
-// Cached mailbox stats data
 let mailboxStatsCache = {
     summary: null,
     mailboxes: null,
     domains: null,
     lastLoad: null,
-    expandedMailboxes: new Set(), // Track expanded accordion states
-    openAliases: new Set() // Aliases opened on a phone to show all their counts
+    expandedMailboxes: new Set(),
+    openAliases: new Set()
 };
-
-// =============================================================================
-// VIEW SWITCHER - Statistics | Rate Limits
-// =============================================================================
-// Rate Limits is a view of this page rather than a page of its own. The
-// switcher follows the page-tabs recipe in index.html; the code for the
-// view itself stays in rate-limits.js.
 
 let mailboxStatsView = 'statistics';
 
 const MAILBOX_STATS_VIEW_HEADINGS = {
     'statistics': {
-        title: 'Mailbox Statistics',
-        subtitle: 'View message statistics per mailbox and aliases'
+        title: i18n.t('Mailbox Statistics'),
+        subtitle: i18n.t('View message statistics per mailbox and aliases')
     },
     'rate-limits': {
-        title: 'Rate Limits',
-        subtitle: "Who is running into mailcow's sending limits, and what each mailbox and domain is allowed to send"
+        title: i18n.t('Rate Limits'),
+        subtitle: i18n.t("Who is running into mailcow's sending limits, and what each mailbox and domain is allowed to send")
     }
 };
 
 
-// Entry point for the page. Re-entering through the switcher keeps the active
-// view across navigation.
 function initMailboxStatsPage() {
     mailboxStatsSwitchView(mailboxStatsView);
 }
 
 
 function mailboxStatsSwitchView(view) {
-    // Leaving Rate Limits drops a limit being edited: ask first
     if (mailboxStatsView === 'rate-limits' && view !== 'rate-limits'
         && uiUnsavedCount({ route: 'mailbox-stats', params: { sub: view }, reload: true })) {
         uiConfirmLeave({ route: 'mailbox-stats', params: { sub: view }, reload: true }).then(ok => { if (ok) mailboxStatsSwitchView(view); });
         return;
     }
     const requested = view;
-    const disabled = window.disabledFeatures || [];
-    // The feature can be turned off while the Rate Limits view is open
-    if (view === 'rate-limits' && disabled.includes('rate-limits')) {
+    if (view === 'rate-limits' && rateLimitsUnavailable()) {
         view = 'statistics';
     }
-    // The mirror: Rate Limits does not depend on Mailbox Stats, so with
-    // Mailbox Stats off this page is the Rate Limits page and Statistics is
-    // not a view you can reach - including on first entry. The guard above
-    // runs first, so with both features off nothing bounces back here.
-    if (view === 'statistics' && disabled.includes('mailbox-stats') && !disabled.includes('rate-limits')) {
+    if (view === 'statistics' && isFeatureDisabled('mailbox-stats') && !rateLimitsUnavailable()) {
         view = 'rate-limits';
     }
     mailboxStatsView = view;
-    // A view this page cannot show corrects the address instead of adding a Back step
     routerSyncSubpage('mailbox-stats', view, view !== requested);
 
     document.querySelectorAll('[id^="mailbox-stats-view-"]').forEach(btn => {
@@ -86,14 +58,12 @@ function mailboxStatsSwitchView(view) {
     const subtitle = document.getElementById('mailbox-stats-page-subtitle');
     if (subtitle) subtitle.textContent = headings.subtitle;
 
-    // The help button next to the title follows the view - each view opens
-    // its own doc. The last-update stamp belongs to Statistics only.
     const helpBtn = document.getElementById('mailbox-stats-help-btn');
     if (helpBtn) {
         const isRateLimits = view === 'rate-limits';
         helpBtn.style.display = '';
         helpBtn.setAttribute('onclick', `showHelpModal('${isRateLimits ? 'Rate_Limits' : 'Mailbox_Stats'}')`);
-        helpBtn.title = isRateLimits ? 'Help - Rate Limits' : 'Help - Mailbox Statistics';
+        helpBtn.title = isRateLimits ? i18n.t('Help - Rate Limits') : i18n.t('Help - Mailbox Statistics');
     }
     const headerInfo = document.getElementById('mailbox-stats-header-info');
     if (headerInfo) headerInfo.style.display = view === 'statistics' ? '' : 'none';
@@ -116,46 +86,40 @@ function mailboxStatsSwitchView(view) {
 async function loadMailboxStats() {
     console.log('Loading mailbox statistics...');
 
-    // Show loading state
     const loading = document.getElementById('mailbox-stats-loading');
     const content = document.getElementById('mailbox-stats-content');
 
-    if (loading) loading.classList.remove('hidden');
+    uiLoadingShow(loading);
     if (content) content.classList.add('hidden');
 
     try {
-        // Load summary and domains in parallel
         const [summaryRes, domainsRes] = await Promise.all([
             authenticatedFetch(mailboxStatsSummaryUrl()),
             authenticatedFetch('/api/mailbox-stats/domains')
         ]);
 
-        if (!summaryRes.ok || !domainsRes.ok) {
-            throw new Error('Failed to fetch mailbox statistics');
-        }
+        if (!summaryRes.ok) throw await responseError(summaryRes);
+        if (!domainsRes.ok) throw await responseError(domainsRes);
 
         const summary = await summaryRes.json();
         const domains = await domainsRes.json();
+        const failed = summary.error || domains.error;
+        if (failed) throw new Error(failed);
 
         mailboxStatsCache.summary = summary;
         mailboxStatsCache.domains = domains.domains || [];
 
-        // Render summary cards
         renderMailboxStatsSummary(summary);
 
-        // Populate domain filter
         populateMailboxStatsDomainFilter(mailboxStatsCache.domains);
 
-        // Load all mailboxes
         await loadMailboxStatsList();
 
-        // Update last update time
         const lastUpdateEl = document.getElementById('mailbox-stats-last-update');
         if (lastUpdateEl && summary.last_update) {
-            uiAgo(lastUpdateEl, summary.last_update, 'Updated ');
+            uiAgo(lastUpdateEl, summary.last_update, i18n.mark('Updated {0}'));
         }
 
-        // Show content, hide loading
         if (loading) loading.classList.add('hidden');
         if (content) content.classList.remove('hidden');
 
@@ -166,17 +130,15 @@ async function loadMailboxStats() {
         if (loading) {
             loading.innerHTML = `
                 <div class="ui-empty">
-                    <p class="ui-text-fail">Failed to load mailbox statistics</p>
-                    <p>${escapeHtml(error.message)}</p>
-                    <button onclick="loadMailboxStats()" class="ui-btn ui-btn-sm">Retry</button>
+                    <p class="ui-text-fail">${i18n.th('Failed to load mailbox statistics')}</p>
+                    <p>${escapeHtml(uiErrorText(error))}</p>
+                    <button type="button" onclick="loadMailboxStats()" class="ui-btn ui-btn-sm">${i18n.th('Try again')}</button>
                 </div>
             `;
         }
     }
 }
 
-// The page's refresh: Statistics every five minutes (as often as the mailbox
-// statistics are fetched from mailcow), Rate Limits every minute
 function mailboxStatsRefreshEvery() {
     return mailboxStatsView === 'rate-limits' ? 60000 : 5 * 60 * 1000;
 }
@@ -185,10 +147,6 @@ function refreshMailboxStatsPage() {
     return mailboxStatsView === 'rate-limits' ? refreshRateLimits() : refreshMailboxStats();
 }
 
-// Statistics read again: the summary, and as many mailboxes as are shown (page
-// by page, as the list loaded them, while no next page may load), drawn again
-// only when something changed. Filters, sort, open mailboxes and aliases and the
-// mailbox in view stay. A first load that failed is tried again
 async function refreshMailboxStats() {
     const content = document.getElementById('mailbox-stats-content');
     const list = document.getElementById('mailbox-stats-list');
@@ -208,15 +166,17 @@ async function refreshMailboxStats() {
         ]);
         if (!summaryRes.ok || !domainsRes.ok || pageRes.some(r => !r.ok)) return;
         const summary = await summaryRes.json();
-        const domains = (await domainsRes.json()).domains || [];
+        const domainsAnswer = await domainsRes.json();
         const answers = await Promise.all(pageRes.map(r => r.json()));
+        if ([summary, domainsAnswer, ...answers].some(a => a.error)) return;
+        const domains = domainsAnswer.domains || [];
         if (seq !== mailboxStatsSeq) return;
         const seen = new Set();
-        const mailboxes = answers.flatMap(a => a.mailboxes || []).filter(m => !seen.has(m.username) && seen.add(m.username));
+        const mailboxes = answers.flatMap(a => a.mailboxes || []).filter(m => !seen.has(mailboxKey(m)) && seen.add(mailboxKey(m)));
         const last = answers[answers.length - 1];
         renderMailboxStatsSummary(summary);
         const lastUpdateEl = document.getElementById('mailbox-stats-last-update');
-        if (lastUpdateEl && summary.last_update) uiAgo(lastUpdateEl, summary.last_update, 'Updated ');
+        if (lastUpdateEl && summary.last_update) uiAgo(lastUpdateEl, summary.last_update, i18n.mark('Updated {0}'));
         if (JSON.stringify(domains) !== JSON.stringify(mailboxStatsCache.domains)) populateMailboxStatsDomainFilter(domains);
         mailboxStatsCache.summary = summary;
         mailboxStatsCache.domains = domains;
@@ -228,8 +188,7 @@ async function refreshMailboxStats() {
         mailboxStatsCache.activityUnit = last.activity_unit || 'day';
         mailboxStatsCache.activityBuckets = last.activity_buckets || [];
         const countEl = document.getElementById('mailbox-stats-count');
-        if (countEl) countEl.textContent = uiCountLabel(last.total || 0, 'mailbox', 'mailboxes');
-        // The mailbox in view stays where it was, and the focus on its row
+        if (countEl) countEl.textContent = mailboxCountLabel(last.total || 0);
         uiKeepRowInView(list, '.ui-ms-row', 'data-ms-user', () => uiKeepFocus(list, 'data-ms-user', () =>
             renderMailboxStatsAccordion(mailboxes, pages, mailboxStatsTotalPages, last.total || 0)));
         drawn = true;
@@ -238,13 +197,11 @@ async function refreshMailboxStats() {
     } finally {
         if (seq === mailboxStatsSeq) {
             mailboxStatsLoading = false;
-            // The end of the list came into view meanwhile and found the list busy: watch it again
             if (!drawn) mailboxStatsWatchMore(mailboxStatsPage < mailboxStatsTotalPages);
         }
     }
 }
 
-// The summary's address for the period chosen
 function mailboxStatsSummaryUrl() {
     const dateRange = document.getElementById('mailbox-stats-date-range')?.value || '30days';
     const customStartDate = document.getElementById('mailbox-stats-start-date')?.value || '';
@@ -257,7 +214,6 @@ function mailboxStatsSummaryUrl() {
 }
 
 function renderMailboxStatsSummary(summary) {
-    // Update summary cards (new 4-card design: Sent, Received, Failed, Failure Rate)
     const sentEl = document.getElementById('mailbox-stats-sent');
     const receivedEl = document.getElementById('mailbox-stats-received');
     const failedEl = document.getElementById('mailbox-stats-failed');
@@ -268,7 +224,6 @@ function renderMailboxStatsSummary(summary) {
     if (failedEl) failedEl.textContent = (summary.sent_failed || 0).toLocaleString();
     if (failureRateEl) failureRateEl.textContent = `${summary.failure_rate || 0}%`;
 
-    // Update date labels based on selected range
     const dateRange = document.getElementById('mailbox-stats-date-range')?.value || '30days';
     let dateLabel;
 
@@ -278,12 +233,12 @@ function renderMailboxStatsSummary(summary) {
         if (startDate && endDate) {
             dateLabel = `${formatDayKey(startDate)} - ${formatDayKey(endDate)}`;
         } else {
-            dateLabel = 'Custom Range';
+            dateLabel = i18n.t('Custom Range');
         }
     } else {
-        dateLabel = dateRange === 'today' ? 'Today' :
-            dateRange === '7days' ? 'Last 7 days' :
-                dateRange === '90days' ? 'Last 90 days' : 'Last 30 days';
+        dateLabel = dateRange === 'today' ? i18n.t('Today') :
+            dateRange === '7days' ? i18n.t('Last 7 days') :
+                dateRange === '90days' ? i18n.t('Last 90 days') : i18n.t('Last 30 days');
     }
 
     ['sent', 'recv', 'failed', 'rate'].forEach(s => {
@@ -295,18 +250,15 @@ function renderMailboxStatsSummary(summary) {
 function populateMailboxStatsDomainFilter(domains) {
     const select = document.getElementById('mailbox-stats-domain-filter');
     if (!select) return;
-    // The domain chosen stays chosen while it is in the list
     const picked = select.value;
 
-    // Clear existing options except "All Domains"
-    select.innerHTML = '<option value="" data-short="All">All Domains</option>';
+    select.innerHTML = `<option value="" data-short="${i18n.th('All')}">${i18n.th('All Domains')}</option>`;
 
-    // Add domain options
     domains.forEach(d => {
         const option = document.createElement('option');
         option.value = d.domain;
         option.textContent = d.alias_of
-            ? `${d.domain} (alias of ${d.alias_of})`
+            ? i18n.t('{0} (alias of {1})', d.domain, d.alias_of)
             : `${d.domain} (${d.mailbox_count})`;
         select.appendChild(option);
     });
@@ -314,14 +266,12 @@ function populateMailboxStatsDomainFilter(domains) {
     uiFilterBarSync();
 }
 
-// Current page for pagination
 let mailboxStatsPage = 1;
 let mailboxStatsTotalPages = 1;
 let mailboxStatsLoading = false;
-let mailboxStatsSeq = 0;          // an answer for filters no longer chosen is dropped
+let mailboxStatsSeq = 0;
 let mailboxStatsMoreObserver = null;
 
-// The list's address for one page of 50, with the filters and sort chosen
 function mailboxStatsListUrl(page) {
     const dateRange = document.getElementById('mailbox-stats-date-range')?.value || '30days';
     const customStartDate = document.getElementById('mailbox-stats-start-date')?.value || '';
@@ -336,7 +286,6 @@ function mailboxStatsListUrl(page) {
 
     let url = `/api/mailbox-stats/all?date_range=${dateRange}&sort_by=${sortBy}&sort_order=${sortOrder}&page=${page}&page_size=50`;
 
-    // Add custom date range parameters if using custom mode
     if (dateRange === 'custom' && customStartDate && customEndDate) {
         url += `&start_date=${encodeURIComponent(customStartDate)}&end_date=${encodeURIComponent(customEndDate)}`;
     }
@@ -349,7 +298,6 @@ function mailboxStatsListUrl(page) {
     return url;
 }
 
-// The first 50 mailboxes, or (page > 1) the next 50 as the list scrolls
 async function loadMailboxStatsList(page = 1) {
     uiFilterBarSync();
     if (page > 1 && (mailboxStatsLoading || page > mailboxStatsTotalPages)) return;
@@ -360,14 +308,15 @@ async function loadMailboxStatsList(page = 1) {
 
     try {
         const response = await authenticatedFetch(url);
-        if (!response.ok) throw new Error('Failed to fetch mailboxes');
+        if (!response.ok) throw await responseError(response);
 
         const data = await response.json();
+        if (data.error) throw new Error(data.error);
         if (seq !== mailboxStatsSeq) return;
         const loaded = data.mailboxes || [];
         if (page > 1) {
-            const have = new Set(mailboxStatsCache.mailboxes.map(m => m.username));
-            mailboxStatsCache.mailboxes = mailboxStatsCache.mailboxes.concat(loaded.filter(m => !have.has(m.username)));
+            const have = new Set(mailboxStatsCache.mailboxes.map(mailboxKey));
+            mailboxStatsCache.mailboxes = mailboxStatsCache.mailboxes.concat(loaded.filter(m => !have.has(mailboxKey(m))));
         } else {
             mailboxStatsCache.mailboxes = loaded;
         }
@@ -375,9 +324,8 @@ async function loadMailboxStatsList(page = 1) {
         mailboxStatsCache.activityUnit = data.activity_unit || 'day';
         mailboxStatsCache.activityBuckets = data.activity_buckets || [];
 
-        // Update count
         const countEl = document.getElementById('mailbox-stats-count');
-        if (countEl) countEl.textContent = uiCountLabel(data.total || 0, 'mailbox', 'mailboxes');
+        if (countEl) countEl.textContent = mailboxCountLabel(data.total || 0);
 
         renderMailboxStatsAccordion(mailboxStatsCache.mailboxes, data.page, data.total_pages, data.total || 0);
 
@@ -388,7 +336,6 @@ async function loadMailboxStatsList(page = 1) {
     }
 }
 
-// When the end of the list comes near, the next page is asked for
 function mailboxStatsWatchMore(more) {
     if (mailboxStatsMoreObserver) mailboxStatsMoreObserver.disconnect();
     mailboxStatsMoreObserver = null;
@@ -402,30 +349,26 @@ function mailboxStatsWatchMore(more) {
     mailboxStatsMoreObserver.observe(sentinel);
 }
 
-// A count that opens Messages filtered on this address
 function mailboxStatLink(email, filter, value, label, tone) {
     const args = `{ email: '${escapeJsArg(email)}', filterType: 'search', ${filter} }`;
-    return `<button type="button" class="ui-kpi ui-kpi-btn" onclick="event.stopPropagation(); navigateToMessagesWithFilter(${args})" title="Open these messages">
+    return `<button type="button" class="ui-kpi ui-kpi-btn" onclick="event.stopPropagation(); navigateToMessagesWithFilter(${args})" title="${i18n.th('Open these messages')}">
         <b class="${!value ? 'ui-zero' : tone ? `ui-${tone}` : ''}">${(value || 0).toLocaleString()}</b>${label}</button>`;
 }
 
-// The counts of a mailbox or an alias: its traffic, and what became of the mail it sent.
-// Each count opens its messages. Wide screens show them as one row of tiles.
 function mailboxCountGroups(email, c) {
     return `<div class="ui-kpis ui-ms-counts">
-        <div class="ui-ms-group"><h5 class="ui-ms-group-h">Traffic</h5>
-            ${mailboxStatLink(email, "direction: 'outbound'", c.sent, 'Sent', 'dir-out')}
-            ${mailboxStatLink(email, "direction: 'inbound'", c.received, 'Received', 'dir-in')}
-            ${mailboxStatLink(email, "direction: 'internal'", c.internal, 'Internal', 'dir-int')}</div>
-        <div class="ui-ms-group"><h5 class="ui-ms-group-h">Sent mail</h5>
-            ${mailboxStatLink(email, "status: 'delivered'", c.delivered, 'Delivered', 'ok')}
-            ${mailboxStatLink(email, "status: 'deferred'", c.deferred, 'Deferred', 'warn')}
-            ${mailboxStatLink(email, "status: 'bounced'", c.bounced, 'Bounced', 'fail')}
-            ${mailboxStatLink(email, "status: 'rejected'", c.rejected, 'Rejected', 'fail')}</div>
+        <div class="ui-ms-group"><h5 class="ui-ms-group-h">${i18n.th('Traffic')}</h5>
+            ${mailboxStatLink(email, "direction: 'outbound'", c.sent, i18n.th('Sent'), 'dir-out')}
+            ${mailboxStatLink(email, "direction: 'inbound'", c.received, i18n.th('Received'), 'dir-in')}
+            ${mailboxStatLink(email, "direction: 'internal'", c.internal, i18n.th('Internal'), 'dir-int')}</div>
+        <div class="ui-ms-group"><h5 class="ui-ms-group-h">${i18n.th('Sent mail')}</h5>
+            ${mailboxStatLink(email, "status: 'delivered'", c.delivered, i18n.th('Delivered'), 'ok')}
+            ${mailboxStatLink(email, "status: 'deferred'", c.deferred, i18n.th('Deferred'), 'warn')}
+            ${mailboxStatLink(email, "status: 'bounced'", c.bounced, i18n.th('Bounced'), 'fail')}
+            ${mailboxStatLink(email, "status: 'rejected'", c.rejected, i18n.th('Rejected'), 'fail')}</div>
     </div>`;
 }
 
-// On a phone an alias shows the counts it has; a tap opens all of them
 function toggleMailboxAlias(row, address) {
     const open = !row.classList.contains('is-open');
     row.classList.toggle('is-open', open);
@@ -434,24 +377,35 @@ function toggleMailboxAlias(row, address) {
     else mailboxStatsCache.openAliases.delete(address);
 }
 
-// What the mailbox may use, as a line of tags under its address
+function mailboxIsShared(mb) {
+    return String((mb.attributes || {}).shared ?? '0').trim() === '1';
+}
+
+function mailboxStateTags(mb) {
+    return (!mb.active ? uiTag(i18n.t('Inactive'), 'fail')
+        : mb.login_disabled ? `<span class="ui-tag ui-tag-warn" title="${i18n.th('mailcow does not let it sign in. Mail is still delivered to it.')}">${i18n.th('Login disabled')}</span>` : '')
+        + (mailboxIsShared(mb) ? ` <span class="ui-tag ui-tag-info" title="${i18n.th('A shared mailbox: people open it from their own mailbox, it has no login of its own')}">${i18n.th('Shared')}</span>` : '');
+}
+
 function mailboxServices(mb) {
     const at = mb.attributes || {};
+    const shared = mailboxIsShared(mb);
     const services = [
-        ['IMAP', at.imap_access === '1', mb.last_imap_login],
-        ['POP3', at.pop3_access === '1', mb.last_pop3_login],
-        ['SMTP', at.smtp_access === '1', mb.last_smtp_login],
+        ['IMAP', at.imap_access === '1', shared ? undefined : mb.last_imap_login],
+        ['POP3', at.pop3_access === '1', shared ? undefined : mb.last_pop3_login],
+        ['SMTP', at.smtp_access === '1', shared ? undefined : mb.last_smtp_login],
         ['Sieve', at.sieve_access === '1'],
         ['TLS', at.tls_enforce_in === '1' || at.tls_enforce_out === '1'],
     ];
     return `<span class="ui-ms-svcs">${services.map(([label, on, last]) => {
-        const name = label === 'TLS' ? 'TLS enforced' : label;
-        const tip = `${name}: ${on ? 'on' : 'off'}${last !== undefined ? `, last login ${last ? formatTime(last) : 'never'}` : ''}`;
+        const name = label === 'TLS' ? i18n.t('TLS enforced') : label;
+        const tip = last === undefined ? (on ? i18n.t('{0}: on', name) : i18n.t('{0}: off', name))
+            : last ? (on ? i18n.t('{0}: on, last login {1}', name, formatTime(last)) : i18n.t('{0}: off, last login {1}', name, formatTime(last)))
+                : (on ? i18n.t('{0}: on, last login never', name) : i18n.t('{0}: off, last login never', name));
         return `<span class="ui-ms-svc${on ? ' is-on' : ''}" title="${escapeHtml(tip)}"><i></i>${label}</span>`;
     }).join('')}</span>`;
 }
 
-// The mailbox's messages over the range, sent and received together; a click opens the chart
 function mailboxSparkline(mb) {
     const act = mb.activity || { sent: [], received: [] };
     const totals = act.sent.map((s, i) => s + (act.received[i] || 0));
@@ -459,21 +413,26 @@ function mailboxSparkline(mb) {
     const w = 96, h = 24, n = totals.length;
     const max = Math.max(1, ...totals);
     const pts = totals.map((v, i) => `${n > 1 ? (i / (n - 1) * w).toFixed(1) : w / 2},${(h - 2 - v / max * (h - 4)).toFixed(1)}`).join(' ');
-    const label = `Activity of ${mb.username}: ${sum.toLocaleString()} messages. Open the chart`;
-    return `<button type="button" class="ui-ms-spark${sum ? '' : ' is-empty'}" onclick="event.stopPropagation(); openMailboxActivity('${escapeJsArg(mb.username)}')" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
+    const label = i18n.t('Activity of {0}: {1} messages. Open the chart', mailboxKey(mb), sum.toLocaleString());
+    return `<button type="button" class="ui-ms-spark${sum ? '' : ' is-empty'}" onclick="event.stopPropagation(); openMailboxActivity('${escapeJsArg(mailboxKey(mb))}')" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
         <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${n ? `<polygon points="0,${h} ${pts} ${w},${h}"></polygon><polyline points="${pts}"></polyline>` : ''}</svg></button>`;
 }
 
-// A day slot is a day in the app's zone, named as it is; an hour slot is the UTC
-// instant the hour starts, named in the app's zone (so the hour a daylight saving
-// change repeats shows twice, not as one)
+function mailboxActivityParts(bucket, unit) {
+    if (unit !== 'hour') return [formatDayKey(bucket, { year: false })];
+    return [formatDayMonth(bucket), formatClock(bucket)];
+}
+
 function mailboxActivityLabel(bucket, unit) {
-    if (unit !== 'hour') return formatDayKey(bucket, { year: false, weekday: 'short' });
-    return `${formatDayMonth(bucket, { weekday: 'short' })}, ${formatClock(bucket)}`;
+    return mailboxActivityParts(bucket, unit).join(', ');
+}
+
+function mailboxBusiestHtml(bucket, unit) {
+    return mailboxActivityParts(bucket, unit).map(part => `<span>${escapeHtml(part)}</span>`).join(', ');
 }
 
 function openMailboxActivity(username) {
-    const mb = (mailboxStatsCache.mailboxes || []).find(m => m.username === username);
+    const mb = (mailboxStatsCache.mailboxes || []).find(m => mailboxKey(m) === username);
     if (!mb) return;
     const unit = mailboxStatsCache.activityUnit || 'day';
     const buckets = mailboxStatsCache.activityBuckets || [];
@@ -483,29 +442,30 @@ function openMailboxActivity(username) {
     let busiest = null;
     totals.forEach((v, i) => { if (v > 0 && (busiest === null || v > totals[busiest])) busiest = i; });
     const range = document.getElementById('date-range-label')?.textContent || '';
-    document.getElementById('mailbox-activity-title').textContent = mb.username;
+    const limited = userIsLimited();
+    document.getElementById('mailbox-activity-title').textContent = mailboxKey(mb);
     document.getElementById('mailbox-activity-content').innerHTML = `
-        <p class="ui-muted ui-aa-sub">${mb.name ? `${escapeHtml(mb.name)} · ` : ''}${escapeHtml(range)}, aliases included</p>
+        <p class="ui-muted ui-aa-sub">${mb.name ? `${escapeHtml(mb.name)} · ` : ''}${limited ? escapeHtml(range) : i18n.th('{0}, aliases included', range)}</p>
         <div class="ui-aa-strip">
-            <div><small>Sent</small><b>${mb.combined_sent.toLocaleString()}</b></div>
-            <div><small>Received</small><b>${mb.combined_received.toLocaleString()}</b></div>
-            <div><small>Failed</small><b${mb.combined_failure_rate >= 10 ? ' class="ui-text-fail"' : ''}>${mb.combined_failure_rate}%</b></div>
-            <div><small>Busiest ${unit}</small><b>${busiest === null ? '-' : escapeHtml(mailboxActivityLabel(buckets[busiest], unit))}</b></div>
+            <div><small>${i18n.th('Sent')}</small><b>${(limited ? mb.sent || 0 : mb.combined_sent).toLocaleString()}</b></div>
+            <div><small>${i18n.th('Received')}</small><b>${(limited ? mb.received || 0 : mb.combined_received).toLocaleString()}</b></div>
+            ${limited ? '' : `<div><small>${i18n.th('Failed')}</small><b${mb.combined_failure_rate >= 10 ? ' class="ui-text-fail"' : ''}>${mb.combined_failure_rate}%</b></div>`}
+            <div class="ui-aa-when"><small>${unit === 'hour' ? i18n.th('Busiest hour') : i18n.th('Busiest day')}</small><b>${busiest === null ? '-' : mailboxBusiestHtml(buckets[busiest], unit)}</b></div>
         </div>
         <section>
-            <div class="ui-aa-head"><b>Messages per ${unit}</b><span class="ui-muted">sent and received</span></div>
+            <div class="ui-aa-head"><b>${unit === 'hour' ? i18n.th('Messages per hour') : i18n.th('Messages per day')}</b><span class="ui-muted">${i18n.th('sent and received')}</span></div>
             ${buckets.length ? `<div class="ui-aa-chart">
                 <div class="ui-aa-grid">${[top, top * .75, top * .5, top * .25, 0].map(v => `<i><span>${Math.round(v)}</span></i>`).join('')}</div>
                 <div class="ui-aa-cols ui-ma-cols">${buckets.map((b, i) => {
                     const sent = act.sent[i] || 0, recv = act.received[i] || 0;
-                    const tip = `${mailboxActivityLabel(b, unit)}: ${sent} sent, ${recv} received`;
+                    const tip = i18n.t('{0}: {1} sent, {2} received', mailboxActivityLabel(b, unit), sent, recv);
                     return `<span class="ui-aa-col" title="${escapeHtml(tip)}"><i class="is-sent" style="height:${sent / top * 100}%"></i><i class="is-recv" style="height:${recv / top * 100}%"></i></span>`;
                 }).join('')}</div>
             </div>
             <div class="ui-aa-x"><span>${escapeHtml(mailboxActivityLabel(buckets[0], unit))}</span><span>${escapeHtml(mailboxActivityLabel(buckets[buckets.length - 1], unit))}</span></div>
-            <p class="ui-aa-legend"><span><i class="is-sent"></i>Sent</span><span><i class="is-recv"></i>Received</span></p>` : '<p class="ui-empty">No activity in this range.</p>'}
+            <p class="ui-aa-legend"><span><i class="is-sent"></i>${i18n.th('Sent')}</span><span><i class="is-recv"></i>${i18n.th('Received')}</span></p>` : `<p class="ui-empty">${i18n.th('No activity in this range.')}</p>`}
         </section>
-        <div class="ui-aa-acts"><button type="button" class="ui-btn" onclick="closeMailboxActivity(); navigateToMessagesWithFilter({ email: '${escapeJsArg(mb.username)}', filterType: 'search' })">Open its messages</button></div>`;
+        <div class="ui-aa-acts"><button type="button" class="ui-btn" onclick="closeMailboxActivity(); navigateToMessagesWithFilter({ email: '${escapeJsArg(mailboxKey(mb))}', filterType: 'search' })">${i18n.th('Open its messages')}</button></div>`;
     document.getElementById('mailbox-activity-modal').classList.remove('hidden');
 }
 
@@ -513,10 +473,106 @@ function closeMailboxActivity() {
     document.getElementById('mailbox-activity-modal').classList.add('hidden');
 }
 
+let openMailboxSeq = 0;
+async function openMailboxFor(address, { preset = '', startDay = '', endDay = '', onMoved = null } = {}) {
+    const wanted = String(address || '').trim().toLowerCase();
+    if (!wanted) return false;
+    const seq = ++openMailboxSeq;
+    if (preset) mailboxStatsShowPreset(preset);
+    else if (startDay && endDay) {
+        document.getElementById('mailbox-stats-date-range').value = 'custom';
+        document.getElementById('mailbox-stats-start-date').value = startDay;
+        document.getElementById('mailbox-stats-end-date').value = endDay;
+        const label = document.getElementById('date-range-label');
+        if (label) label.textContent = `${formatDayKey(startDay)} - ${formatDayKey(endDay)}`;
+        updateDatePresetButtons('custom');
+    }
+    const search = document.getElementById('mailbox-stats-search');
+    if (search) search.value = wanted;
+    const domain = document.getElementById('mailbox-stats-domain-filter');
+    if (domain) domain.value = '';
+    const activeOnly = document.getElementById('mailbox-stats-active-only');
+    if (activeOnly) activeOnly.checked = false;
+    const hideZero = document.getElementById('mailbox-stats-hide-zero');
+    if (hideZero) hideZero.checked = false;
+    if (!(await navigateTo('mailbox-stats', { sub: 'statistics' }))) return false;
+    if (typeof onMoved === 'function') onMoved();
+    let data = null;
+    const asked = mailboxStatsListUrl(1);
+    try {
+        const response = await authenticatedFetch(`${asked}&username=${encodeURIComponent(wanted)}`);
+        if (response.ok) data = await response.json();
+    } catch (e) {
+        data = null;
+    }
+    const page = document.getElementById('content-mailbox-stats');
+    if (seq !== openMailboxSeq || (typeof currentTab !== 'undefined' && currentTab !== 'mailbox-stats')
+        || (page && page.classList.contains('hidden')) || mailboxStatsView !== 'statistics'
+        || mailboxStatsListUrl(1) !== asked) return true;
+    if (!data) {
+        showToast(i18n.t('The mailbox could not be loaded. Try again in a moment.'), 'error');
+        return true;
+    }
+    const mailboxes = Array.isArray(data.mailboxes) ? data.mailboxes : [];
+    const mb = mailboxes.find(m => String(mailboxKey(m) || '').toLowerCase() === wanted);
+    if (!mb) {
+        showToast(i18n.t('This mailbox is not in Mailbox Stats yet. Its statistics are fetched from mailcow every few minutes.'), 'warning');
+        return true;
+    }
+    const cached = mailboxStatsCache.mailboxes || [];
+    const at = cached.findIndex(m => mailboxKey(m) === mailboxKey(mb));
+    mailboxStatsCache.mailboxes = at < 0 ? [...cached, mb] : cached.map((m, i) => (i === at ? mb : m));
+    mailboxStatsCache.activityUnit = data.activity_unit || 'day';
+    mailboxStatsCache.activityBuckets = data.activity_buckets || [];
+    openMailboxActivity(mailboxKey(mb));
+    return true;
+}
+
 function mailboxRateLimitLabel(mb) {
-    if (!mb.rl_value) return 'None';
-    const frame = { s: 'sec', m: 'min', h: 'hour', d: 'day' }[mb.rl_frame] || mb.rl_frame || 'min';
-    return `${mb.rl_value}/${frame}`;
+    if (!mb.rl_value) return i18n.t('None');
+    const frame = mb.rl_frame || 'm';
+    const shown = { s: i18n.t('{0}/sec', mb.rl_value), m: i18n.t('{0}/min', mb.rl_value), h: i18n.t('{0}/hour', mb.rl_value), d: i18n.t('{0}/day', mb.rl_value) }[frame];
+    return shown || `${mb.rl_value}/${frame}`;
+}
+
+function mailboxKey(mb) {
+    return mb.username || mb.address;
+}
+
+function mailboxCountLabel(n) {
+    return userIsLimited() ? uiCountLabel(n, 'address', 'addresses') : uiCountLabel(n, 'mailbox', 'mailboxes');
+}
+
+function limitedMailboxRows(mailboxes) {
+    const lastLogin = (label, last) => `<div class="ui-md-fact"><span>${i18n.th('Last {0} login', label)}</span><div>${last ? formatTime(last) : i18n.th('Never')}</div></div>`;
+    return mailboxes.map((mb, index) => {
+        const address = mb.address;
+        const alias = mb.kind === 'alias';
+        const isExpanded = mailboxStatsCache.expandedMailboxes.has(address);
+        const kindText = alias ? '' : (mb.quota_used_formatted || '');
+        return `
+            <div class="ui-tr ui-ms-row" data-ms-user="${escapeHtml(address)}" onclick="if (!uiRowHeld(event)) toggleMailboxAccordion('${escapeJsArg(address)}')">
+                <div class="ui-td ui-q-who">
+                    <div><button type="button" class="ui-row-chev" aria-expanded="${isExpanded}" aria-controls="accordion-content-${index}" aria-label="${i18n.th('Details of {0}', address)}" onclick="event.stopPropagation(); toggleMailboxAccordion('${escapeJsArg(address)}')"><svg id="accordion-icon-${index}" class="ui-domain-chevron" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"${isExpanded ? ' style="transform: rotate(90deg)"' : ''}><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>${uiEntity('address', address)} ${alias ? `${uiTag(i18n.t('Alias'), 'info')}${mb.is_catch_all ? ` ${uiTag(i18n.t('catch-all'), 'warn')}` : ''}${mb.active === false ? ` ${uiTag(i18n.t('Inactive'), 'fail')}` : ''}` : mailboxStateTags(mb)}</div>
+                    ${mb.name ? `<small class="ui-ms-name">${escapeHtml(mb.name)}</small>` : ''}
+                    ${kindText ? `<small class="ui-ms-sub">${escapeHtml(kindText)}</small>` : ''}
+                </div>
+                <span class="ui-td ui-ms-spark-cell"><small class="ui-sec-unit">${i18n.th('Activity')} </small>${mailboxSparkline(mb)}</span>
+                <span class="ui-td ui-td-end"><small class="ui-sec-unit">${i18n.th('Sent')} </small>${(mb.sent || 0).toLocaleString()}</span>
+                <span class="ui-td ui-td-end"><small class="ui-sec-unit">${i18n.th('Received')} </small>${(mb.received || 0).toLocaleString()}</span>
+                <span class="ui-td ui-td-end ui-ms-wide"><small class="ui-sec-unit">${i18n.th('Storage')} </small>${alias ? '-' : escapeHtml(mb.quota_used_formatted || '-')}</span>
+
+                <div id="accordion-content-${index}" class="ui-domain-details${isExpanded ? '' : ' hidden'}" onclick="event.stopPropagation()">
+                    ${alias ? '' : `<div class="ui-md-ids">
+                        <div class="ui-md-fact ui-md-fact-inline"><span>${i18n.th('Quota')}<span class="ui-ms-wide-only"> ${i18n.th('Used')}</span></span><div>${escapeHtml(mb.quota_used_formatted || '-')} / ${escapeHtml(mb.quota_formatted || '-')}</div><small class="ui-muted">${mb.percent_in_use || 0}%<span class="ui-ms-wide-only"> ${i18n.th('used')}</span></small><small class="ui-muted ui-ms-msgs">${i18n.th('{0} messages', (mb.messages_in_mailbox || 0).toLocaleString())}</small></div>
+                        <div class="ui-md-fact ui-ms-msgs-fact"><span>${i18n.th('Messages in Mailbox')}</span><div>${(mb.messages_in_mailbox || 0).toLocaleString()}</div></div>
+                        <div class="ui-md-fact"><span>${i18n.th('Rate Limit')}</span><div>${escapeHtml(mailboxRateLimitLabel(mb))}</div></div>
+                        ${lastLogin('IMAP', mb.last_imap_login)}${lastLogin('POP3', mb.last_pop3_login)}${lastLogin('SMTP', mb.last_smtp_login)}${mb.last_sogo_login ? lastLogin('SOGo', mb.last_sogo_login) : ''}
+                    </div>`}
+                    <div class="ui-aa-acts"><button type="button" class="ui-btn ui-btn-sm" onclick="navigateToMessagesWithFilter({ address: '${escapeJsArg(address)}' })">${i18n.th('Open its messages')}</button></div>
+                </div>
+            </div>`;
+    }).join('');
 }
 
 function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total = 0) {
@@ -524,18 +580,27 @@ function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total 
     if (!container) return;
 
     if (mailboxes.length === 0) {
-        container.innerHTML = '<p class="ui-empty ui-panel">No mailboxes found</p>';
+        const bar = document.getElementById('mailbox-stats-search')?.closest('.ui-fbar');
+        container.innerHTML = bar && uiFilterBarOn(bar) ? `
+            <div class="ui-empty ui-panel">
+                <p><b>${i18n.th('No mailboxes match these filters')}</b></p>
+                <p><button onclick="resetMailboxStatsFilters()" class="ui-btn ui-btn-sm">${i18n.th('Clear filters')}</button></p>
+            </div>` : `<p class="ui-empty ui-panel">${i18n.th('Mailboxes with mail in this period show up here.')}</p>`;
         mailboxStatsWatchMore(false);
         return;
     }
 
     const hideZero = document.getElementById('mailbox-stats-hide-zero')?.checked ?? true;
     const sum = (mb, key) => (mb.aliases || []).reduce((total, a) => total + (a[key] || 0), 0);
-    const lastLogin = (label, last) => `<div class="ui-md-fact"><span>Last ${label} login</span><div>${last ? formatTime(last) : 'Never'}</div></div>`;
+    const lastLogin = (label, last) => `<div class="ui-md-fact"><span>${i18n.th('Last {0} login', label)}</span><div>${last ? formatTime(last) : i18n.th('Never')}</div></div>`;
 
-    let html = `
-        <div class="ui-table ui-stack ui-ms-table" data-sort-handler="mailboxStatsSortBy" data-sort-at="mailbox-stats-search" data-sort-name="mailboxes" data-sort-default="Sent:desc">
-            <div class="ui-tr ui-tr-head"><span data-sort-key="username" data-sort-kind="text"${mailboxStatsSortAttr('username')}>Mailbox</span><span>Activity</span><span class="ui-td-end" data-sort-key="sent_total" data-sort-kind="number"${mailboxStatsSortAttr('sent_total')}>Sent</span><span class="ui-td-end" data-sort-key="received_total" data-sort-kind="number"${mailboxStatsSortAttr('received_total')}>Received</span><span class="ui-td-end">Delivered</span><span class="ui-td-end" data-sort-key="failure_rate" data-sort-kind="number"${mailboxStatsSortAttr('failure_rate')}>Failed</span><span class="ui-td-end">Aliases</span><span class="ui-td-end" data-sort-key="quota_used" data-sort-kind="number"${mailboxStatsSortAttr('quota_used')}>Storage</span></div>
+    let html = userIsLimited() ? `
+        <div class="ui-table ui-stack ui-ms-table" style="--ui-cols: minmax(240px, 2.4fr) 112px repeat(2, 90px) 90px; --ui-table-min: 640px" data-sort-handler="mailboxStatsSortBy" data-sort-at="mailbox-stats-search" data-sort-name="${i18n.th('mailboxes')}" data-sort-default="sent_total:desc">
+            <div class="ui-tr ui-tr-head"><span data-sort-key="username" data-sort-kind="text"${mailboxStatsSortAttr('username')}>${i18n.th('Mailbox')}</span><span>${i18n.th('Activity')}</span><span class="ui-td-end" data-sort-key="sent_total" data-sort-kind="number"${mailboxStatsSortAttr('sent_total')}>${i18n.th('Sent')}</span><span class="ui-td-end" data-sort-key="received_total" data-sort-kind="number"${mailboxStatsSortAttr('received_total')}>${i18n.th('Received')}</span><span class="ui-td-end" data-sort-key="quota_used" data-sort-kind="number"${mailboxStatsSortAttr('quota_used')}>${i18n.th('Storage')}</span></div>
+            ${limitedMailboxRows(mailboxes)}
+        </div>` : `
+        <div class="ui-table ui-stack ui-ms-table" data-sort-handler="mailboxStatsSortBy" data-sort-at="mailbox-stats-search" data-sort-name="${i18n.th('mailboxes')}" data-sort-default="sent_total:desc">
+            <div class="ui-tr ui-tr-head"><span data-sort-key="username" data-sort-kind="text"${mailboxStatsSortAttr('username')}>${i18n.th('Mailbox')}</span><span>${i18n.th('Activity')}</span><span class="ui-td-end" data-sort-key="sent_total" data-sort-kind="number"${mailboxStatsSortAttr('sent_total')}>${i18n.th('Sent')}</span><span class="ui-td-end" data-sort-key="received_total" data-sort-kind="number"${mailboxStatsSortAttr('received_total')}>${i18n.th('Received')}</span><span class="ui-td-end">${i18n.th('Delivered')}</span><span class="ui-td-end" data-sort-key="failure_rate" data-sort-kind="number"${mailboxStatsSortAttr('failure_rate')}>${i18n.th('Failed')}</span><span class="ui-td-end">${i18n.th('Aliases')}</span><span class="ui-td-end" data-sort-key="quota_used" data-sort-kind="number"${mailboxStatsSortAttr('quota_used')}>${i18n.th('Storage')}</span></div>
             ${mailboxes.map((mb, index) => {
         const isExpanded = mailboxStatsCache.expandedMailboxes.has(mb.username);
         const failTone = mb.combined_failure_rate >= 10 ? 'fail' : mb.combined_failure_rate >= 5 ? 'warn' : '';
@@ -544,31 +609,31 @@ function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total 
         return `
             <div class="ui-tr ui-ms-row" data-ms-user="${escapeHtml(mb.username)}" onclick="if (!uiRowHeld(event)) toggleMailboxAccordion('${escapeJsArg(mb.username)}')">
                 <div class="ui-td ui-q-who">
-                    <div><button type="button" class="ui-row-chev" aria-expanded="${isExpanded}" aria-controls="accordion-content-${index}" aria-label="Details of ${escapeHtml(email)}" onclick="event.stopPropagation(); toggleMailboxAccordion('${escapeJsArg(mb.username)}')"><svg id="accordion-icon-${index}" class="ui-domain-chevron" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"${isExpanded ? ' style="transform: rotate(90deg)"' : ''}><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>${copyableText(mb.username)} ${mb.active ? '' : uiTag('Inactive', 'fail')}</div>
+                    <div><button type="button" class="ui-row-chev" aria-expanded="${isExpanded}" aria-controls="accordion-content-${index}" aria-label="${i18n.th('Details of {0}', email)}" onclick="event.stopPropagation(); toggleMailboxAccordion('${escapeJsArg(mb.username)}')"><svg id="accordion-icon-${index}" class="ui-domain-chevron" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"${isExpanded ? ' style="transform: rotate(90deg)"' : ''}><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>${uiEntity('address', mb.username)} ${mailboxStateTags(mb)}</div>
                     ${mb.name ? `<small class="ui-ms-name">${escapeHtml(mb.name)}</small>` : ''}
-                    <small class="ui-ms-sub">${escapeHtml(mb.quota_used_formatted)} · ${uiCountLabel(mb.alias_count || 0, 'alias', 'aliases')}</small>
+                    <small class="ui-ms-sub">${escapeHtml(mb.quota_used_formatted)} · ${escapeHtml(uiCountLabel(mb.alias_count || 0, 'alias', 'aliases'))}</small>
                     ${mailboxServices(mb)}
                 </div>
-                <span class="ui-td ui-ms-spark-cell"><small class="ui-sec-unit">Activity </small>${mailboxSparkline(mb)}</span>
-                <span class="ui-td ui-td-end"><small class="ui-sec-unit">Sent </small>${mb.combined_sent.toLocaleString()}</span>
-                <span class="ui-td ui-td-end"><small class="ui-sec-unit">Received </small>${mb.combined_received.toLocaleString()}</span>
-                <span class="ui-td ui-td-end"><small class="ui-sec-unit">Delivered </small>${(mb.combined_delivered || 0).toLocaleString()}</span>
-                <span class="ui-td ui-td-end${failTone ? ` ui-text-${failTone}` : ''}"><small class="ui-sec-unit">Failed </small>${mb.combined_failure_rate}%</span>
-                <span class="ui-td ui-td-end ui-ms-wide"><small class="ui-sec-unit">Aliases </small>${mb.alias_count || 0}</span>
-                <span class="ui-td ui-td-end ui-ms-wide"><small class="ui-sec-unit">Storage </small>${mb.quota_used_formatted}</span>
+                <span class="ui-td ui-ms-spark-cell"><small class="ui-sec-unit">${i18n.th('Activity')} </small>${mailboxSparkline(mb)}</span>
+                <span class="ui-td ui-td-end"><small class="ui-sec-unit">${i18n.th('Sent')} </small>${mb.combined_sent.toLocaleString()}</span>
+                <span class="ui-td ui-td-end"><small class="ui-sec-unit">${i18n.th('Received')} </small>${mb.combined_received.toLocaleString()}</span>
+                <span class="ui-td ui-td-end"><small class="ui-sec-unit">${i18n.th('Delivered')} </small>${(mb.combined_delivered || 0).toLocaleString()}</span>
+                <span class="ui-td ui-td-end${failTone ? ` ui-text-${failTone}` : ''}"><small class="ui-sec-unit">${i18n.th('Failed')} </small>${mb.combined_failure_rate}%</span>
+                <span class="ui-td ui-td-end ui-ms-wide"><small class="ui-sec-unit">${i18n.th('Aliases')} </small>${mb.alias_count || 0}</span>
+                <span class="ui-td ui-td-end ui-ms-wide"><small class="ui-sec-unit">${i18n.th('Storage')} </small>${mb.quota_used_formatted}</span>
 
                 <div id="accordion-content-${index}" class="ui-domain-details${isExpanded ? '' : ' hidden'}" onclick="event.stopPropagation()">
                     <div class="ui-md-ids">
-                        <div class="ui-md-fact ui-md-fact-inline"><span>Quota<span class="ui-ms-wide-only"> Used</span></span><div>${mb.quota_used_formatted} / ${mb.quota_formatted}</div><small class="ui-muted">${mb.percent_in_use || 0}%<span class="ui-ms-wide-only"> used</span></small><small class="ui-muted ui-ms-msgs">${(mb.messages_in_mailbox || 0).toLocaleString()} messages</small></div>
-                        <div class="ui-md-fact ui-ms-msgs-fact"><span>Messages in Mailbox</span><div>${(mb.messages_in_mailbox || 0).toLocaleString()}</div></div>
-                        <div class="ui-md-fact"><span>First seen / Last synced</span><div title="When this app first read the mailbox from mailcow">${mb.created ? formatTime(mb.created) : 'N/A'}</div><small class="ui-muted" title="When this app last read the mailbox from mailcow">${mb.modified ? formatTime(mb.modified) : 'N/A'}</small></div>
-                        <div class="ui-md-fact"><span>Rate Limit</span><div>${escapeHtml(mailboxRateLimitLabel(mb))}</div></div>
-                        ${lastLogin('IMAP', mb.last_imap_login)}
-                        ${lastLogin('POP3', mb.last_pop3_login)}
-                        ${lastLogin('SMTP', mb.last_smtp_login)}
+                        <div class="ui-md-fact ui-md-fact-inline"><span>${i18n.th('Quota')}<span class="ui-ms-wide-only"> ${i18n.th('Used')}</span></span><div>${mb.quota_used_formatted} / ${mb.quota_formatted}</div><small class="ui-muted">${mb.percent_in_use || 0}%<span class="ui-ms-wide-only"> ${i18n.th('used')}</span></small><small class="ui-muted ui-ms-msgs">${i18n.th('{0} messages', (mb.messages_in_mailbox || 0).toLocaleString())}</small></div>
+                        <div class="ui-md-fact ui-ms-msgs-fact"><span>${i18n.th('Messages in Mailbox')}</span><div>${(mb.messages_in_mailbox || 0).toLocaleString()}</div></div>
+                        <div class="ui-md-fact"><span>${i18n.th('First seen / Last synced')}</span><div title="${i18n.th('When this app first read the mailbox from mailcow')}">${mb.created ? formatTime(mb.created) : i18n.th('N/A')}</div><small class="ui-muted" title="${i18n.th('When this app last read the mailbox from mailcow')}">${mb.modified ? formatTime(mb.modified) : i18n.th('N/A')}</small></div>
+                        <div class="ui-md-fact"><span>${i18n.th('Rate Limit')}</span><div>${escapeHtml(mailboxRateLimitLabel(mb))}</div></div>
+                        ${mailboxIsShared(mb) ? `<div class="ui-md-fact"><span>${i18n.th('Login')}</span><div>${i18n.th('Shared mailbox, no login of its own')}</div></div>`
+                            : lastLogin('IMAP', mb.last_imap_login) + lastLogin('POP3', mb.last_pop3_login) + lastLogin('SMTP', mb.last_smtp_login)
+                                + (mb.last_sogo_login ? lastLogin('SOGo', mb.last_sogo_login) : '')}
                     </div>
 
-                    <h4 class="ui-md-h">Message Statistics</h4>
+                    <h4 class="ui-md-h">${i18n.th('Message Statistics')}</h4>
                     ${mailboxCountGroups(email, {
                         sent: mb.combined_sent,
                         received: mb.combined_received,
@@ -580,26 +645,26 @@ function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total 
                     })}
 
                     ${mb.aliases && mb.aliases.length > 0 ? `
-                        <h4 class="ui-md-h">Aliases (${mb.aliases.length})</h4>
+                        <h4 class="ui-md-h">${i18n.th('Aliases ({0})', mb.aliases.length)}</h4>
                         <div class="ui-table ui-stack ui-ms-aliases" data-sort-icon="off">
-                            <div class="ui-tr ui-tr-head"><span>Alias</span><span class="ui-td-end">Sent</span><span class="ui-td-end">Received</span><span class="ui-td-end">Internal</span><span class="ui-td-end">Delivered</span><span class="ui-td-end">Deferred</span><span class="ui-td-end">Bounced</span><span class="ui-td-end">Rejected</span><span class="ui-td-end">Fail %</span></div>
+                            <div class="ui-tr ui-tr-head"><span>${i18n.th('Alias')}</span><span class="ui-td-end">${i18n.th('Sent')}</span><span class="ui-td-end">${i18n.th('Received')}</span><span class="ui-td-end">${i18n.th('Internal')}</span><span class="ui-td-end">${i18n.th('Delivered')}</span><span class="ui-td-end">${i18n.th('Deferred')}</span><span class="ui-td-end">${i18n.th('Bounced')}</span><span class="ui-td-end">${i18n.th('Rejected')}</span><span class="ui-td-end">${i18n.th('Fail %')}</span></div>
                             ${aliases.map(alias => {
             const go = (filter, value, label, tone) => `<button type="button" class="ui-td ui-td-end ui-link-cell ui-ms-count${!value ? ' is-zero ui-zero' : tone ? ` ui-text-${tone}` : ''}" onclick="event.stopPropagation(); navigateToMessagesWithFilter({ email: '${escapeJsArg(alias.alias_address)}', filterType: 'search', ${filter} })"><small class="ui-sec-unit">${label} </small>${value || 0}</button>`;
             const open = mailboxStatsCache.openAliases.has(alias.alias_address);
             return `
                             <div class="ui-tr ui-ms-alias${open ? ' is-open' : ''}" onclick="if (!uiRowHeld(event)) toggleMailboxAlias(this, '${escapeJsArg(alias.alias_address)}')">
-                                <span class="ui-td ui-ms-alias-name"><button type="button" class="ui-ms-alias-chev" aria-expanded="${open}" aria-label="All counts of ${escapeHtml(alias.alias_address)}"><svg class="ui-domain-chevron" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>${copyableText(alias.alias_address)}
-                                    ${alias.is_catch_all ? uiTag('catch-all', 'warn') : ''}
-                                    ${alias.is_domain_alias ? '<span class="ui-tag ui-tag-info" title="Address on a mailcow alias domain that points at this mailbox">domain alias</span>' : ''}
-                                    ${!alias.active ? uiTag('inactive', '') : ''}</span>
-                                ${go("direction: 'outbound'", alias.sent_total, 'Sent', 'dir-out')}
-                                ${go("direction: 'inbound'", alias.received_total, 'Received', 'dir-in')}
-                                ${go("direction: 'internal'", alias.direction_internal, 'Internal', 'dir-int')}
-                                ${go("status: 'delivered'", alias.sent_delivered, 'Delivered', 'ok')}
-                                ${go("status: 'deferred'", alias.sent_deferred, 'Deferred', 'warn')}
-                                ${go("status: 'bounced'", alias.sent_bounced, 'Bounced', 'fail')}
-                                ${go("status: 'rejected'", alias.sent_rejected, 'Rejected', 'fail')}
-                                <span class="ui-td ui-td-end ui-ms-alias-fail${alias.failure_rate >= 5 ? ' ui-text-fail' : ' ui-muted'}"><small class="ui-sec-unit">Fail </small>${alias.failure_rate || 0}%</span>
+                                <span class="ui-td ui-ms-alias-name"><button type="button" class="ui-ms-alias-chev" aria-expanded="${open}" aria-label="${i18n.th('All counts of {0}', alias.alias_address)}"><svg class="ui-domain-chevron" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>${uiEntity('address', alias.alias_address)}
+                                    ${alias.is_catch_all ? uiTag(i18n.t('catch-all'), 'warn') : ''}
+                                    ${alias.is_domain_alias ? `<span class="ui-tag ui-tag-info" title="${i18n.th('Address on a mailcow alias domain that points at this mailbox')}">${i18n.th('domain alias')}</span>` : ''}
+                                    ${!alias.active ? uiTag(i18n.t('inactive'), '') : ''}</span>
+                                ${go("direction: 'outbound'", alias.sent_total, i18n.th('Sent'), 'dir-out')}
+                                ${go("direction: 'inbound'", alias.received_total, i18n.th('Received'), 'dir-in')}
+                                ${go("direction: 'internal'", alias.direction_internal, i18n.th('Internal'), 'dir-int')}
+                                ${go("status: 'delivered'", alias.sent_delivered, i18n.th('Delivered'), 'ok')}
+                                ${go("status: 'deferred'", alias.sent_deferred, i18n.th('Deferred'), 'warn')}
+                                ${go("status: 'bounced'", alias.sent_bounced, i18n.th('Bounced'), 'fail')}
+                                ${go("status: 'rejected'", alias.sent_rejected, i18n.th('Rejected'), 'fail')}
+                                <span class="ui-td ui-td-end ui-ms-alias-fail${alias.failure_rate >= 5 ? ' ui-text-fail' : ' ui-muted'}"><small class="ui-sec-unit">${i18n.th('Fail')} </small>${alias.failure_rate || 0}%</span>
                                 <div class="ui-ms-alias-more" onclick="event.stopPropagation()">${mailboxCountGroups(alias.alias_address, {
                                     sent: alias.sent_total, received: alias.received_total, internal: alias.direction_internal,
                                     delivered: alias.sent_delivered, deferred: alias.sent_deferred, bounced: alias.sent_bounced, rejected: alias.sent_rejected,
@@ -613,9 +678,8 @@ function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total 
     }).join('')}
         </div>`;
 
-    // More load as the list scrolls; at the end, a line says all are shown
-    if (page < totalPages) html += '<p id="mailbox-stats-more" class="ui-msg-more" aria-live="polite">Loading more...</p>';
-    else if (totalPages > 1) html += `<p class="ui-msg-more">All ${uiCountLabel(total || mailboxes.length, 'mailbox', 'mailboxes')} shown</p>`;
+    if (page < totalPages) html += `<p id="mailbox-stats-more" class="ui-msg-more" aria-live="polite">${i18n.th('Loading more...')}</p>`;
+    else if (totalPages > 1) html += `<p class="ui-msg-more">${i18n.th('All {0} shown', mailboxCountLabel(total || mailboxes.length))}</p>`;
 
     container.innerHTML = html;
     mailboxStatsWatchMore(page < totalPages);
@@ -623,7 +687,7 @@ function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total 
 
 function toggleMailboxAccordion(username) {
     const mailboxes = mailboxStatsCache.mailboxes || [];
-    const index = mailboxes.findIndex(m => m.username === username);
+    const index = mailboxes.findIndex(m => mailboxKey(m) === username);
     if (index === -1) return;
 
     const content = document.getElementById(`accordion-content-${index}`);
@@ -643,12 +707,6 @@ function toggleMailboxAccordion(username) {
     }
 }
 
-// =============================================================================
-// DATE RANGE PICKER
-// =============================================================================
-
-// The period is a picker (utils.js, uiPicker); opening it fills the custom range
-// with the last 30 days when it is empty, days in the app's zone like the server reads them
 function mailboxStatsPeriodOpened(now = new Date()) {
     const today = zonedDateString(now);
     const startInput = document.getElementById('date-range-start');
@@ -662,30 +720,28 @@ function closeDateRangePicker() {
 }
 
 function selectDatePreset(preset) {
-    // Update hidden input
+    mailboxStatsShowPreset(preset);
+    closeDateRangePicker();
+    loadMailboxStats();
+}
+
+function mailboxStatsShowPreset(preset) {
     const hiddenInput = document.getElementById('mailbox-stats-date-range');
     if (hiddenInput) hiddenInput.value = preset;
 
-    // Clear custom date inputs
     document.getElementById('mailbox-stats-start-date').value = '';
     document.getElementById('mailbox-stats-end-date').value = '';
 
-    // Update label
     const labelMap = {
-        'today': 'Today',
-        '7days': 'Last 7 Days',
-        '30days': 'Last 30 Days',
-        '90days': 'Last 90 Days'
+        'today': i18n.t('Today'),
+        '7days': i18n.t('Last 7 Days'),
+        '30days': i18n.t('Last 30 Days'),
+        '90days': i18n.t('Last 90 Days')
     };
     const label = document.getElementById('date-range-label');
     if (label) label.textContent = labelMap[preset] || preset;
 
-    // Update active state on buttons
     updateDatePresetButtons(preset);
-
-    // Close dropdown and reload data
-    closeDateRangePicker();
-    loadMailboxStats();
 }
 
 function updateDatePresetButtons(activePreset) {
@@ -700,7 +756,7 @@ function applyCustomDateRange() {
     const endInput = document.getElementById('date-range-end');
 
     if (!startInput?.value || !endInput?.value) {
-        showToast('Please select both start and end dates', 'error');
+        showToast(i18n.t('Please select both start and end dates'), 'error');
         return;
     }
 
@@ -708,19 +764,16 @@ function applyCustomDateRange() {
     const endDate = new Date(endInput.value);
 
     if (startDate > endDate) {
-        showToast('Start date must be before end date', 'error');
+        showToast(i18n.t('Start date must be before end date'), 'error');
         return;
     }
 
-    // Set to custom mode
     const hiddenInput = document.getElementById('mailbox-stats-date-range');
     if (hiddenInput) hiddenInput.value = 'custom';
 
-    // Store custom dates
     document.getElementById('mailbox-stats-start-date').value = startInput.value;
     document.getElementById('mailbox-stats-end-date').value = endInput.value;
 
-    // Update label with date range
     const label = document.getElementById('date-range-label');
     if (label) {
         const startFormatted = formatDayKey(startInput.value);
@@ -728,67 +781,53 @@ function applyCustomDateRange() {
         label.textContent = `${startFormatted} - ${endFormatted}`;
     }
 
-    // Clear active state on preset buttons (none active for custom)
     updateDatePresetButtons('custom');
 
-    // Close dropdown and reload data
     closeDateRangePicker();
     loadMailboxStats();
 }
 
 function applyMailboxStatsFilters() {
-    loadMailboxStatsList(1); // Reset to page 1 when filters change
+    loadMailboxStatsList(1);
 }
 
 function resetMailboxStatsFilters() {
-    // Reset search
     const searchEl = document.getElementById('mailbox-stats-search');
     if (searchEl) searchEl.value = '';
 
-    // Reset date range to 30 days
     const dateRangeEl = document.getElementById('mailbox-stats-date-range');
     if (dateRangeEl) dateRangeEl.value = '30days';
 
-    // Reset custom date inputs
     const startDateEl = document.getElementById('mailbox-stats-start-date');
     if (startDateEl) startDateEl.value = '';
     const endDateEl = document.getElementById('mailbox-stats-end-date');
     if (endDateEl) endDateEl.value = '';
 
-    // Reset date range label
     const labelEl = document.getElementById('date-range-label');
-    if (labelEl) labelEl.textContent = 'Last 30 Days';
+    if (labelEl) labelEl.textContent = i18n.t('Last 30 Days');
 
-    // Update preset buttons
     updateDatePresetButtons('30days');
 
-    // Reset the date picker inputs as well
     const startInput = document.getElementById('date-range-start');
     const endInput = document.getElementById('date-range-end');
     if (startInput) startInput.value = '';
     if (endInput) endInput.value = '';
 
-    // Reset domain filter
     const domainEl = document.getElementById('mailbox-stats-domain-filter');
     if (domainEl) domainEl.value = '';
 
-    // Reset sort
     const sortEl = document.getElementById('mailbox-stats-sort');
     if (sortEl) sortEl.value = 'sent_total-desc';
 
-    // Set active only to checked (default)
     const activeOnlyEl = document.getElementById('mailbox-stats-active-only');
     if (activeOnlyEl) activeOnlyEl.checked = true;
 
-    // Set hide zero to unchecked (default)
     const hideZeroEl = document.getElementById('mailbox-stats-hide-zero');
     if (hideZeroEl) hideZeroEl.checked = true;
 
-    // Reload everything
     loadMailboxStats();
 }
 
-// The mailbox list is paged on the server, so its column headers sort there
 function mailboxStatsSortAttr(key) {
     const [by, order] = (document.getElementById('mailbox-stats-sort')?.value || 'sent_total-desc').split('-');
     return ` aria-sort="${by === key ? (order === 'asc' ? 'ascending' : 'descending') : 'none'}"`;

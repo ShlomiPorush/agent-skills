@@ -1,46 +1,25 @@
-/**
- * The suppression list (Outbound > Suppressions; its tabs are in app.js) and
- * the Rspamd maps editor (the Rspamd page).
- */
-
-// =============================================================================
-// STATE
-// =============================================================================
 let rspamdMapsData = null;
 let rspamdMapsConfigured = false;
-let suppressionPage = 1;        // the pages of the list shown so far
+let suppressionPage = 1;
 
-// The Suppressions tab opened
 function loadSuppressionsTab() {
     loadSuppressions();
     loadSuppressionStats();
 }
 
-/**
- * The Suppressions tab on the auto-refresh timer, silently. The maps editor
- * is never refreshed: it would discard unsaved changes.
- */
 async function smartRefreshSuppressions() {
-    // Don't refresh if a modal is open (add/edit suppression)
     const modal = document.getElementById('add-suppression-modal');
     if (modal && !modal.classList.contains('hidden')) return;
     const editModal = document.getElementById('edit-suppression-modal');
     if (editModal && !editModal.classList.contains('hidden')) return;
-    // A slow server: the list still loading is not dropped for the next timer tick
     if (suppressionListLoading || suppressionLoadingMore) return;
 
     await loadSuppressions();
     await loadSuppressionStats();
 }
 
-// =============================================================================
-// RSPAMD MAPS
-// =============================================================================
-
-// A map to open once the list has loaded (from Outbound > Suppressions)
 let rspamdMapToOpen = null;
 
-// Open one map on the Rspamd page, such as the recipient denylist the suppression list writes to
 function openRspamdMap(filename) {
     rspamdMapToOpen = filename;
     navigateTo('rspamd');
@@ -54,16 +33,16 @@ async function loadRspamdMaps() {
     
     try {
         const response = await authenticatedFetch('/api/rspamd/maps');
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) throw await responseError(response);
         
         const data = await response.json();
         rspamdMapsConfigured = data.configured;
         rspamdMapsData = data.maps || [];
         
         if (!data.configured) {
-            container.innerHTML = uiLocked('Rspamd Not Configured',
-                escapeHtml(data.message || 'Set RSPAMD_PASSWORD in Settings to enable Rspamd map management.'),
-                `<button type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings')">Go to Settings</button>`);
+            container.innerHTML = uiLocked(i18n.t('Rspamd Not Configured'),
+                data.message ? escapeHtml(data.message) : i18n.th('Set RSPAMD_PASSWORD in Settings to enable Rspamd map management.'),
+                `<button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings')">${i18n.th('Go to Settings')}</button>`);
             return;
         }
         
@@ -78,18 +57,14 @@ async function loadRspamdMaps() {
         
     } catch (error) {
         console.error('Failed to load Rspamd maps:', error);
-        container.innerHTML = `<p class="ui-empty ui-text-fail">Failed to load maps: ${escapeHtml(error.message)}. <button type="button" class="ui-link-row ui-link" onclick="loadRspamdMaps()">Try again</button></p>`;
+        container.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load maps: {0}', uiSentence(uiErrorText(error)))} <button type="button" class="ui-link-row ui-link" onclick="loadRspamdMaps()">${i18n.th('Try again')}</button></p>`;
     }
 }
 
-// The maps list read again by the page's refresh: only while the list is shown
-// (never a map open in the editor), drawn again only when something changed
 async function refreshRspamdMaps() {
     const container = document.getElementById('rspamd-maps-list');
     if (!container) return;
-    // A map open in the editor (or loading into it) is never touched
-    if (container.querySelector('#map-entry-count, textarea') || /Loading map content/.test(container.textContent)) return;
-    // No list (its load failed, or Rspamd is not set up): read it again
+    if (container.querySelector('#map-entry-count, textarea, [data-map-loading]')) return;
     if (!container.querySelector('.ui-map-table')) return loadRspamdMaps();
     const listShown = () => container.querySelector('.ui-map-table') && !uiTextHeld(container);
     if (!listShown()) return;
@@ -107,19 +82,17 @@ async function refreshRspamdMaps() {
     }
 }
 
-// Saving a map needs the read-write mailcow API key; without it the editor only shows the map
 let rspamdMapsCanSave = true;
-const RSPAMD_MAPS_READONLY_TEXT = '<code>MAILCOW_API_KEY_RW</code> is not configured, so maps can be viewed but not saved. Add a read-write mailcow API key in Settings → Mailcow → Connection.';
+const RSPAMD_MAPS_READONLY_TEXT = i18n.th('{0} is not configured, so maps can be viewed but not saved. Add a read-write mailcow API key in Settings → mailcow → Connection.', i18n.markup('<code>MAILCOW_API_KEY_RW</code>'));
 
 function renderRspamdMapsList(maps, rwKeyConfigured) {
     const container = document.getElementById('rspamd-maps-list');
 
-    // Group maps by category
     const categories = {
-        sender: { label: 'Sender Rules', maps: [] },
-        recipient: { label: 'Recipient Rules', maps: [] },
-        content: { label: 'Content Rules', maps: [] },
-        system: { label: 'System', maps: [] }
+        sender: { label: i18n.t('Sender Rules'), maps: [] },
+        recipient: { label: i18n.t('Recipient Rules'), maps: [] },
+        content: { label: i18n.t('Content Rules'), maps: [] },
+        system: { label: i18n.t('System'), maps: [] }
     };
 
     maps.forEach(m => {
@@ -134,20 +107,19 @@ function renderRspamdMapsList(maps, rwKeyConfigured) {
 
         html += `
             <section class="ui-sec-block">
-                <div class="ui-list-head"><h2 class="ui-h2">${cat.label}</h2> <span class="ui-count">${cat.maps.length}</span></div>
+                <div class="ui-list-head"><h2 class="ui-h2">${escapeHtml(cat.label)}</h2> <span class="ui-count">${cat.maps.length}</span></div>
                 <div class="ui-table ui-stack ui-map-table">
                     ${cat.maps.map(m => {
-                        // Use our metadata description, not the rspamd technical description
-                        const displayDesc = _getMapMetaDescription(m.filename) || m.description || '';
+                        const displayDesc = m.description || '';
                         return `
                         <div class="ui-tr" role="button" tabindex="0" data-row-open onclick="if (!uiRowHeld(event)) openMapEditor('${escapeJsArg(m.filename)}')">
                             <div class="ui-td ui-q-who">
-                                <div>${escapeHtml(m.name)} ${m.managed_by_suppression ? uiTag('Auto-managed', 'info') : ''}</div>
+                                <div>${escapeHtml(m.name)} ${m.managed_by_suppression ? uiTag(i18n.t('Auto-managed'), 'info') : ''}</div>
                                 <small title="${escapeHtml(displayDesc)}">${escapeHtml(displayDesc)}</small>
                             </div>
                             <span class="ui-td ui-mono ui-muted">${escapeHtml(m.filename)}</span>
                             <span class="ui-td">${m.loaded !== undefined
-                                ? `<i class="ui-mdot ${m.loaded ? 'ui-mdot-ok' : ''}"></i> ${m.loaded ? 'Loaded' : 'Not loaded'}`
+                                ? `<i class="ui-mdot ${m.loaded ? 'ui-mdot-ok' : ''}"></i> ${m.loaded ? i18n.th('Loaded') : i18n.th('Not loaded')}`
                                 : ''}</span>
                             <span class="ui-td ui-td-end ui-muted" aria-hidden="true">›</span>
                         </div>
@@ -157,18 +129,16 @@ function renderRspamdMapsList(maps, rwKeyConfigured) {
         `;
     }
 
-    if (!rwKeyConfigured) {
-        html = `<div class="ui-list-note ui-flush">${uiLocked('Read-Only Mode', RSPAMD_MAPS_READONLY_TEXT)}</div>` + html;
+    if (!rwKeyConfigured && userCan('rspamd', 'write')) {
+        html = `<div class="ui-list-note ui-flush">${uiLocked(i18n.t('Read-Only Mode'), RSPAMD_MAPS_READONLY_TEXT)}</div>` + html;
     }
 
     container.innerHTML = html;
 }
 
-// The way back to the maps list. With the top bar the map joins its breadcrumbs, and
-// this one is hidden; on a phone, which has no top bar, it is the way back.
 function rspamdMapCrumbs(name) {
     if (typeof setPageCrumbs === 'function') setPageCrumbs('rspamd', '', 'rspamdLeaveMap()', [name]);
-    return `<nav class="ui-crumbs ui-crumbs-local" aria-label="Breadcrumb">
+    return `<nav class="ui-crumbs ui-crumbs-local" aria-label="${i18n.th('Breadcrumb')}">
         <button type="button" class="ui-crumb" onclick="rspamdLeaveMap()">Rspamd</button>
         <span class="ui-crumb-sep" aria-hidden="true">/</span>
         <span class="ui-crumb-current">${escapeHtml(name)}</span>
@@ -176,18 +146,21 @@ function rspamdMapCrumbs(name) {
 }
 
 async function openMapEditor(filename) {
+    mapEditorOpened += 1;
     const container = document.getElementById('rspamd-maps-list');
 
-    container.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading map content...</p></div>';
+    container.innerHTML = `<div class="ui-loading" role="status" data-map-loading><div class="loading"></div><p>${i18n.th('Loading map content...')}</p></div>`;
 
     try {
         const response = await authenticatedFetch(`/api/rspamd/maps/${encodeURIComponent(filename)}`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) throw await responseError(response);
 
         const data = await response.json();
         const meta = data.metadata || {};
-        const canSave = rspamdMapsCanSave;
+        const mayEdit = userCan('rspamd', 'write');
+        const canSave = rspamdMapsCanSave && mayEdit;
         mapEditorSaved = data.content || '';
+        mapEditorHash = data.content_hash || null;
 
         container.innerHTML = `
             ${rspamdMapCrumbs(meta.name || filename)}
@@ -200,37 +173,37 @@ async function openMapEditor(filename) {
                         <p class="ui-mono ui-muted">${escapeHtml(filename)}</p>
                     </div>
                     <div class="ui-rl-tools">
-                        <span id="map-entry-count" class="ui-muted">${uiCountLabel(data.entry_count, 'entry', 'entries')}</span>
+                        <span id="map-entry-count" class="ui-muted">${escapeHtml(uiCountLabel(data.entry_count, 'entry', 'entries'))}</span>
                         <span id="map-validation-status"></span>
                     </div>
                 </div>
                 <div class="ui-map-body">
                     ${meta.supports_regex && canSave ? `
                         <div>
-                            <button onclick="toggleRegexWizard()" id="regex-wizard-toggle" class="ui-btn ui-btn-sm">+ Regex Wizard</button>
+                            <button onclick="toggleRegexWizard()" id="regex-wizard-toggle" class="ui-btn ui-btn-sm">${i18n.th('+ Regex Wizard')}</button>
                             <div id="regex-wizard-panel" class="hidden ui-wizard">
                                 <div class="ui-list-head">
-                                    <h4 class="ui-md-h">Regex Pattern Generator</h4>
-                                    <button onclick="toggleRegexWizard()" class="ui-icon-btn ui-head-actions" title="Close" aria-label="Close">
+                                    <h4 class="ui-md-h">${i18n.th('Regex Pattern Generator')}</h4>
+                                    <button onclick="toggleRegexWizard()" class="ui-icon-btn ui-head-actions" data-dialog-x title="${i18n.th('Close')}" aria-label="${i18n.th('Close')}">
                                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                                     </button>
                                 </div>
                                 <div class="ui-wizard-row">
-                                    <label class="ui-wizard-type"><span class="ui-label">Type</span>
+                                    <label class="ui-wizard-type"><span class="ui-label">${i18n.th('Type')}</span>
                                         <select id="regex-wizard-type" onchange="updateRegexWizardPreview()" class="ui-select">
-                                            <option value="email">Exact Email</option>
-                                            <option value="domain">Domain</option>
-                                            <option value="tld">TLD</option>
-                                            <option value="keyword">Keyword</option>
+                                            <option value="email">${i18n.th('Exact Email')}</option>
+                                            <option value="domain">${i18n.th('Domain')}</option>
+                                            <option value="tld">${i18n.th('TLD')}</option>
+                                            <option value="keyword">${i18n.th('Keyword')}</option>
                                         </select>
                                     </label>
-                                    <label class="ui-wizard-value"><span id="regex-wizard-input-label" class="ui-label">Email address</span>
+                                    <label class="ui-wizard-value"><span id="regex-wizard-input-label" class="ui-label">${i18n.th('Email address')}</span>
                                         <input type="text" id="regex-wizard-input" oninput="updateRegexWizardPreview()" placeholder="user@example.com" class="ui-input" />
                                     </label>
-                                    <button onclick="regexWizardAdd()" id="regex-wizard-add-btn" class="ui-btn ui-btn-primary" disabled>Add</button>
+                                    <button onclick="regexWizardAdd()" id="regex-wizard-add-btn" class="ui-btn ui-btn-primary" disabled>${i18n.th('Add')}</button>
                                 </div>
                                 <div id="regex-wizard-preview" class="hidden">
-                                    <span class="ui-label">Generated pattern</span>
+                                    <span class="ui-label">${i18n.th('Generated pattern')}</span>
                                     <code id="regex-wizard-result" class="ui-wizard-result"></code>
                                     <p id="regex-wizard-explain" class="ui-muted"></p>
                                 </div>
@@ -238,18 +211,19 @@ async function openMapEditor(filename) {
                         </div>
                     ` : ''}
                     <textarea id="map-editor-content" class="ui-textarea ui-map-editor"${canSave ? '' : ' readonly aria-readonly="true"'}
-                        placeholder="${canSave ? 'Enter entries, one per line...' : 'This map is empty.'}"
+                        placeholder="${canSave ? i18n.th('Enter entries, one per line...') : i18n.th('This map is empty.')}"
                         oninput="onMapContentChange('${escapeJsArg(filename)}')">${escapeHtml(data.content || '')}</textarea>
                     <div id="map-validation-errors" class="hidden ui-map-errors"></div>
+                    <div id="map-conflict" class="hidden"></div>
                     <div class="ui-map-foot">
-                        <p class="ui-muted">Lines starting with # are comments. Empty lines are ignored.</p>
+                        <p class="ui-muted">${i18n.th('Lines starting with # are comments. Empty lines are ignored.')}</p>
                         ${canSave ? `
                         <div class="ui-row-actions">
-                            <button onclick="validateMapContent('${escapeJsArg(filename)}')" class="ui-btn">Validate</button>
+                            <button onclick="validateMapContent('${escapeJsArg(filename)}')" class="ui-btn">${i18n.th('Validate')}</button>
                         </div>` : ''}
                     </div>
                     ${canSave ? uiSaveBar('map-savebar', { save: `saveMapContent('${escapeJsArg(filename)}')`, discard: `openMapEditor('${escapeJsArg(filename)}')` }) : ''}
-                    ${canSave ? '' : uiLocked('Read-Only Mode', RSPAMD_MAPS_READONLY_TEXT)}
+                    ${canSave || !mayEdit ? '' : uiLocked(i18n.t('Read-Only Mode'), RSPAMD_MAPS_READONLY_TEXT)}
                 </div>
             </section>
         `;
@@ -258,14 +232,16 @@ async function openMapEditor(filename) {
         console.error('Failed to load map content:', error);
         container.innerHTML = `
             ${rspamdMapCrumbs(filename)}
-            <p class="ui-empty ui-text-fail">Failed to load map: ${escapeHtml(error.message)}</p>
+            <p class="ui-empty ui-text-fail">${i18n.th('Failed to load map: {0}', uiErrorText(error))}</p>
         `;
     }
 }
 
-let mapEditorSaved = null;  // the map text as stored, to tell whether there is anything to save
+let mapEditorSaved = null;
+let mapEditorHash = null;
+let mapEditorOpened = 0;
+let mapEditorSaving = false;
 
-// An edited map is lost by going back to the list, leaving the page or the app
 uiUnsavedRegister('rspamd-map', {
     count: () => {
         const textarea = document.getElementById('map-editor-content');
@@ -274,7 +250,6 @@ uiUnsavedRegister('rspamd-map', {
     drop: () => { mapEditorSaved = null; },
 });
 
-// Back to the maps list, after asking about an edited map
 async function rspamdLeaveMap() {
     if (await uiConfirmLeave({ route: 'rspamd', reload: true })) loadRspamdMaps();
 }
@@ -284,9 +259,8 @@ function onMapContentChange(filename) {
     const changed = !!textarea && mapEditorSaved !== null && textarea.value !== mapEditorSaved;
     const statusEl = document.getElementById('map-validation-status');
     if (statusEl && changed) {
-        statusEl.innerHTML = uiTag('Modified', 'warn');
+        statusEl.innerHTML = uiTag(i18n.t('Modified'), 'warn');
     }
-    // The map is one setting: any edit is one unsaved change
     uiSaveBarUpdate('map-savebar', changed ? 1 : 0);
 }
 
@@ -301,6 +275,7 @@ async function validateMapContent(filename) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ content, filename })
         });
+        if (!response.ok) throw await responseError(response);
 
         const data = await response.json();
 
@@ -308,7 +283,7 @@ async function validateMapContent(filename) {
 
         const line = (entry, tone) => `
             <div class="ui-map-error ui-text-${tone}">
-                <span class="ui-mono ui-muted">Line ${escapeHtml(String(entry.line))}:</span>
+                <span class="ui-mono ui-muted">${i18n.th('Line {0}:', String(entry.line))}</span>
                 <span>${escapeHtml(entry.error)} - <code>${escapeHtml(entry.content)}</code></span>
             </div>
         `;
@@ -317,128 +292,163 @@ async function validateMapContent(filename) {
 
         if (data.valid) {
             statusEl.innerHTML = warnings.length
-                ? uiTag(`Valid, ${warnings.length} warning(s)`, 'warn')
-                : uiTag('Valid', 'ok');
+                ? uiTag(i18n.t('Valid, {0} warning(s)', warnings.length), 'warn')
+                : uiTag(i18n.t('Valid'), 'ok');
             errorsEl.classList.toggle('hidden', warnings.length === 0);
             errorsEl.innerHTML = warningHtml;
         } else {
-            statusEl.innerHTML = uiTag(`${data.errors.length} error(s)`, 'fail');
+            statusEl.innerHTML = uiTag(i18n.t('{0} error(s)', data.errors.length), 'fail');
             errorsEl.classList.remove('hidden');
             errorsEl.innerHTML = data.errors.map(e => line(e, 'fail')).join('') + warningHtml;
         }
     } catch (error) {
-        statusEl.innerHTML = uiTag('Validation failed', 'fail');
+        statusEl.innerHTML = uiTag(i18n.t('Validation failed'), 'fail');
+        showToast(i18n.t('Could not check the map: {0}', uiErrorText(error)), 'error');
     }
 }
 
+function showMapConflict(filename, show) {
+    const el = document.getElementById('map-conflict');
+    if (!el) return;
+    el.classList.toggle('hidden', !show);
+    el.innerHTML = show ? `<div class="ui-banner ui-banner-warn" role="alert">
+            <div><b>${i18n.th('The map changed since you opened it')}</b>
+                <p>${i18n.th('Your edits were not saved. Reload shows the map as it is now and drops your edits, so copy them first if you need them.')}</p></div>
+            <button type="button" class="ui-btn ui-btn-sm" onclick="openMapEditor('${escapeJsArg(filename)}')">${i18n.th('Reload')}</button>
+        </div>` : '';
+}
+
 async function saveMapContent(filename) {
+    if (mapEditorSaving) return;
+    mapEditorSaving = true;
+    try {
+        await saveMapContentOnce(filename);
+    } finally {
+        mapEditorSaving = false;
+    }
+}
+
+async function saveMapContentOnce(filename) {
+    if (!uiMayAct('rspamd')) return;
+    const opened = mapEditorOpened;
     const content = document.getElementById('map-editor-content').value;
-    
-    // Validate first
+    const baseHash = mapEditorHash;
+
     try {
         const valRes = await authenticatedFetch('/api/rspamd/validate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ content, filename })
         });
+        if (!valRes.ok) throw await responseError(valRes);
         const valData = await valRes.json();
-        
+
         if (!valData.valid) {
-            showToast(`Cannot save: ${valData.errors.length} validation error(s). Fix them first.`, 'error');
+            showToast(i18n.t('Cannot save: {0} validation error(s). Fix them first.', valData.errors.length), 'error');
             validateMapContent(filename);
             return;
         }
     } catch (e) {
-        showToast('Validation failed: ' + e.message, 'error');
+        showToast(i18n.t('Validation failed: {0}', uiErrorText(e)), 'error');
         return;
     }
-    
-    // Save
+    if (opened !== mapEditorOpened) return;
+
     uiSaveBarBusy('map-savebar', true);
-    
+
     try {
         const response = await authenticatedFetch(`/api/rspamd/maps/${encodeURIComponent(filename)}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ content })
+            body: JSON.stringify({ content, base_hash: baseHash })
         });
-        
-        if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.detail?.message || err.detail || 'Save failed');
-        }
-        
-        const result = await response.json();
-        if (result.normalized_entries > 0) {
-            // Bare addresses were anchored server side - reflect the saved form
-            const textarea = document.getElementById('map-editor-content');
-            if (textarea && typeof result.content === 'string') textarea.value = result.content;
-            mapEditorSaved = typeof result.content === 'string' ? result.content : content;
-            showToast(`Map saved (${uiCountLabel(result.entry_count, 'entry', 'entries')}). ${result.normalized_entries} bare address entr${result.normalized_entries === 1 ? 'y was' : 'ies were'} anchored automatically.`, 'success');
-        } else {
-            showToast(`Map saved successfully (${uiCountLabel(result.entry_count, 'entry', 'entries')})`, 'success');
+        if (opened !== mapEditorOpened) {
+            if (response.ok) showToast(i18n.t('Map saved'), 'success');
+            return;
         }
 
-        if (!(result.normalized_entries > 0)) mapEditorSaved = content;
+        if (!response.ok) {
+            const err = await uiReadJson(response);
+            if (response.status === 409 && err?.detail?.code === 'map_changed') {
+                showMapConflict(filename, true);
+                return;
+            }
+            throw new Error(uiHttpErrorText(response.status, err));
+        }
+
+        const result = await response.json();
+        showMapConflict(filename, false);
+        const textarea = document.getElementById('map-editor-content');
+        const typedMeanwhile = !!textarea && textarea.value !== content;
+        const saved = typeof result.content === 'string' ? result.content : content;
+        const entries = uiCountLabel(result.entry_count, 'entry', 'entries');
+        if (!result.content_hash && !typedMeanwhile) {
+            showToast(i18n.t('Map saved ({0}). It is opened again to show it as saved.', entries), 'success');
+            mapEditorSaved = null;
+            openMapEditor(filename);
+            return;
+        }
+        mapEditorSaved = saved;
+        if (typedMeanwhile) {
+            mapEditorHash = '';
+        } else {
+            mapEditorHash = result.content_hash;
+            if (textarea) textarea.value = saved;
+        }
+        if (result.normalized_entries > 0) {
+            showToast(i18n.tn(result.normalized_entries, 'Map saved ({0}). {1} bare address entry was anchored automatically.',
+                'Map saved ({0}). {1} bare address entries were anchored automatically.', entries, result.normalized_entries), 'success');
+        } else {
+            showToast(i18n.t('Map saved successfully ({0})', entries), 'success');
+        }
         const statusEl = document.getElementById('map-validation-status');
-        if (statusEl) statusEl.innerHTML = uiTag('Saved', 'ok');
-        uiSaveBarUpdate('map-savebar', 0);
+        if (statusEl) statusEl.innerHTML = uiTag(i18n.t('Saved'), 'ok');
+        uiSaveBarUpdate('map-savebar', typedMeanwhile ? 1 : 0);
         document.getElementById('map-entry-count').textContent = uiCountLabel(result.entry_count, 'entry', 'entries');
         
     } catch (error) {
-        showToast('Failed to save map: ' + error.message, 'error');
+        showToast(i18n.t('Failed to save map: {0}', uiErrorText(error)), 'error');
     } finally {
         uiSaveBarBusy('map-savebar', false);
     }
 }
 
-// =============================================================================
-// SUPPRESSIONS
-// =============================================================================
-
-// Sending the list to Rspamd writes a map through the mailcow API, which
-// needs the read-write key; without it the list is kept here only
 function suppressionSyncLocked() {
     return typeof mailcowRwConfigured !== 'undefined' && !mailcowRwConfigured;
 }
 
 function updateSuppressionSyncLock() {
-    // Locked only matters while the list is synced with Rspamd
-    const locked = suppressionSyncLocked() && !(suppressionRspamdState && !suppressionRspamdState.sync_on);
+    const locked = suppressionSyncLocked() && !(suppressionRspamdState && !suppressionRspamdState.sync_on) && userCan('outbound', 'write');
     const note = document.getElementById('suppression-rw-note');
     if (note) {
-        note.innerHTML = locked ? `<div class="ui-list-note ui-flush">${uiLocked('Syncing to Rspamd is locked',
-            `Suppressions are kept here, but sending them to Rspamd so it rejects the mail ${UI_RW_KEY_TEXT}`)}</div>` : '';
+        note.innerHTML = locked ? `<div class="ui-list-note ui-flush">${uiLocked(i18n.t('Syncing to Rspamd is locked'),
+            i18n.th('Suppressions are kept here, but sending them to Rspamd so it rejects the mail requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>` : '';
     }
 }
 
-// What the app has in Rspamd, read from the map itself, and whether the list
-// is synced with it ("Sync with Rspamd")
 let suppressionRspamdState = null;
+let suppressionSyncOn = null;
 
-// What the server said went wrong: a message ({code, message}) or a plain detail
-function suppressionErrorText(body, fallback) {
-    const detail = body && body.detail;
-    if (detail && typeof detail === 'object' && !Array.isArray(detail)) return detail.message || fallback;
-    return typeof detail === 'string' && detail ? detail : fallback;
+async function suppressionFailure(response, what) {
+    return new Error(i18n.t(what, uiHttpErrorText(response.status, await uiReadJson(response))));
 }
 
-async function suppressionFailure(response, fallback) {
-    return new Error(suppressionErrorText(await response.json().catch(() => ({})), fallback));
-}
+let suppressionStateSeq = 0;
 
-// With the sync off the app keeps no list: the page shows only a note that
-// says so. A map the app cannot read its section from is said while the sync is on
-let suppressionStateSeq = 0;        // an older answer than the one shown is dropped
+function suppressionReadOnly() {
+    return suppressionSyncOn === false;
+}
 
 function suppressionShowOff(off) {
+    suppressionSyncOn = !off;
     const offNote = document.getElementById('suppression-off-note');
-    ['suppression-stats', 'suppression-list-card'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', off));
+    document.getElementById('suppression-stats')?.classList.toggle('hidden', off);
+    document.getElementById('outbound-tab-suppressions')?.classList.toggle('ui-no-act-outbound', off);
     if (!offNote) return;
     offNote.classList.toggle('hidden', !off);
-    offNote.innerHTML = off ? `<div class="ui-list-note ui-flush">${uiLocked('No suppression list',
-        "Sync with Rspamd is off. Turn it on in Settings to load and manage this app's blocks.",
-        `<button type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'outbound' })">Settings</button>`)}</div>` : '';
+    offNote.innerHTML = off ? `<div class="ui-list-note ui-flush">${uiLocked(i18n.t('Not synced with Rspamd'),
+        i18n.th('Sync with Rspamd is off, so this list cannot be changed and does not reach Rspamd. Blocks already in Rspamd stay.'),
+        `<button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'outbound' })">${i18n.th('Settings')}</button>`)}</div>` : '';
 }
 
 async function loadSuppressionSyncNote() {
@@ -458,24 +468,21 @@ async function loadSuppressionSyncNote() {
     const wasOn = suppressionRspamdState ? suppressionRspamdState.sync_on : null;
     suppressionRspamdState = state;
     updateSuppressionSyncLock();
-    suppressionShowOff(!state.sync_on);
-    // Turned on since the list was last asked for (or not known then): it loads now
-    if (state.sync_on && wasOn === false) loadSuppressions();
-    const settingsButton = `<button type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'outbound' })">Settings</button>`;
+    if (wasOn !== null && wasOn !== state.sync_on) loadSuppressions();
+    const settingsButton = `<button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'outbound' })">${i18n.th('Settings')}</button>`;
     if (!state.sync_on) {
         note.innerHTML = '';
         return;
     }
     if (state.reason === 'section_unclear') {
-        note.innerHTML = `<div class="ui-list-note ui-flush">${uiLocked("This app's Rspamd section needs fixing", escapeHtml(state.reason_text))}</div>`;
+        note.innerHTML = `<div class="ui-list-note ui-flush">${uiLocked(i18n.t("This app's Rspamd section needs fixing"), escapeHtml(state.reason_text))}</div>`;
         return;
     }
     note.innerHTML = state.reason === 'no_password' || state.reason === 'no_rw_key_and_password'
-        ? `<div class="ui-list-note ui-flush">${uiLocked('Rspamd cannot be reached', 'Sync with Rspamd is on, but the Rspamd password is not set. Changes here stay in this app until it is.', settingsButton)}</div>`
+        ? `<div class="ui-list-note ui-flush">${uiLocked(i18n.t('Rspamd cannot be reached'), i18n.th('Sync with Rspamd is on, but the Rspamd password is not set. Changes here stay in this app until it is.'), settingsButton)}</div>`
         : '';
 }
 
-// The suppression list is paged on the server, so its column headers sort there
 let suppressionSort = { by: 'created_at', dir: 'desc' };
 function suppressionSortAttr(key) {
     return ` aria-sort="${suppressionSort.by === key ? (suppressionSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"`;
@@ -485,18 +492,14 @@ function suppressionSortBy(key, dir) {
     loadSuppressions(1);
 }
 
-// The list loads its next page as its end comes near. A refresh (no page
-// given) reads again every page already shown, so the rows stay where they were.
 const SUPPRESSION_PER_PAGE = 50;
 let suppressionTotalPages = 1;
-let suppressionSeq = 0;             // an answer for a list no longer shown is dropped
-let suppressionListLoading = false; // no next page while the list itself loads
+let suppressionSeq = 0;
+let suppressionListLoading = false;
 let suppressionLoadingMore = false;
 let suppressionMoreObserver = null;
-let suppressionQuery = null;        // the filters and sort the list shown was asked with
+let suppressionQuery = null;
 
-// The search, filters and sort as chosen now. A search typed but not yet
-// sent with Enter is not part of the list until it is.
 function suppressionQueryNow() {
     return {
         search: document.getElementById('suppression-search')?.value || '',
@@ -518,8 +521,8 @@ function fetchSuppressionPage(page, query) {
     params.append('sort_by', query.sortBy);
     params.append('sort_dir', query.sortDir);
 
-    return authenticatedFetch(`/api/suppressions?${params}`).then(response => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return authenticatedFetch(`/api/suppressions?${params}`).then(async response => {
+        if (!response.ok) throw await responseError(response);
         return response.json();
     });
 }
@@ -527,39 +530,30 @@ function fetchSuppressionPage(page, query) {
 async function loadSuppressions(page) {
     uiFilterBarSync();
     const seq = ++suppressionSeq;
-    // A next page asked for the list shown before must not join this one
     suppressionWatchMore(false);
     suppressionLoadingMore = false;
     suppressionListLoading = true;
     if (page || !suppressionQuery) {
         suppressionQuery = suppressionQueryNow();
-        // Set at once, so a refresh that comes before the answer reads one page too
         suppressionPage = 1;
     }
     const query = suppressionQuery;
     const pages = Math.max(1, suppressionPage || 1);
     const container = document.getElementById('suppression-list');
-    // The key status may not be loaded yet on the first page load
     if (typeof mailcowRwConfigured !== 'undefined' && !mailcowRwConfigured) await fetchRwStatus();
     updateSuppressionSyncLock();
     loadSuppressionSyncNote();
-    if (suppressionRspamdState && !suppressionRspamdState.sync_on) {
-        // The app keeps no list while the sync is off: nothing to ask for (the
-        // note above loads the list once it is on)
-        suppressionListLoading = false;
-        return;
-    }
 
     try {
         const results = await Promise.all(Array.from({ length: pages }, (_, i) => fetchSuppressionPage(i + 1, query)));
         if (seq !== suppressionSeq) return;
         suppressionListLoading = false;
         const data = results[0];
+        suppressionShowOff(!data.sync_on);
         const countEl = document.getElementById('suppression-count');
         if (countEl) countEl.textContent = uiCountLabel(data.total || 0, 'suppression', 'suppressions');
 
         suppressionItemsById.clear();
-        // A row added or removed meanwhile shifts the pages; never show one twice
         const items = [];
         results.forEach(r => (r.items || []).forEach(s => {
             if (suppressionItemsById.has(s.id)) return;
@@ -572,16 +566,16 @@ async function loadSuppressions(page) {
         if (items.length === 0) {
             container.innerHTML = `
                 <div class="ui-empty ui-panel">
-                    <p><b>No Suppressions</b></p>
-                    <p>Suppressed addresses will appear here when detected or added manually.</p>
+                    <p><b>${i18n.th('No Suppressions')}</b></p>
+                    <p>${i18n.th('Suppressed addresses will appear here when detected or added manually.')}</p>
                 </div>
             `;
             return;
         }
 
         container.innerHTML = `
-            <div class="ui-table ui-stack ui-supp-table" data-sort-handler="suppressionSortBy" data-sort-at="suppression-search" data-sort-name="suppressions" data-sort-default="Added:desc">
-                <div class="ui-tr ui-tr-head"><span data-sort-key="email" data-sort-kind="text"${suppressionSortAttr('email')}>Address</span><span data-sort-key="reason" data-sort-kind="text"${suppressionSortAttr('reason')}>Reason</span><span data-sort-key="bounce_count" data-sort-kind="number"${suppressionSortAttr('bounce_count')}>Bounces</span><span data-sort-key="expires_at" data-sort-kind="date"${suppressionSortAttr('expires_at')}>Expiry</span><span>Rspamd</span><span data-sort-key="created_at" data-sort-kind="date"${suppressionSortAttr('created_at')}>Added</span><span class="ui-td-end">Actions</span></div>
+            <div class="ui-table ui-stack ui-supp-table" data-sort-handler="suppressionSortBy" data-sort-at="suppression-search" data-sort-name="${i18n.th('suppressions')}" data-sort-default="created_at:desc">
+                <div class="ui-tr ui-tr-head"><span data-sort-key="email" data-sort-kind="text"${suppressionSortAttr('email')}>${i18n.th('Address')}</span><span data-sort-key="reason" data-sort-kind="text"${suppressionSortAttr('reason')}>${i18n.th('Reason')}</span><span data-sort-key="bounce_count" data-sort-kind="number"${suppressionSortAttr('bounce_count')}>${i18n.th('Bounces')}</span><span data-sort-key="expires_at" data-sort-kind="date"${suppressionSortAttr('expires_at')}>${i18n.th('Expiry')}</span><span>Rspamd</span><span data-sort-key="created_at" data-sort-kind="date"${suppressionSortAttr('created_at')}>${i18n.th('Added')}</span><span class="ui-td-end">${i18n.th('Actions')}</span></div>
                 ${items.map(s => renderSuppressionItem(s)).join('')}
             </div>
             <p id="suppression-more" class="ui-msg-more" aria-live="polite"></p>
@@ -592,7 +586,7 @@ async function loadSuppressions(page) {
         if (seq !== suppressionSeq) return;
         suppressionListLoading = false;
         console.error('Failed to load suppressions:', error);
-        container.innerHTML = `<p class="ui-empty ui-text-fail">Failed to load: ${escapeHtml(error.message)}</p>`;
+        container.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load: {0}', uiErrorText(error))}</p>`;
     }
 }
 
@@ -602,7 +596,7 @@ async function loadMoreSuppressions() {
     const next = suppressionPage + 1;
     const more = document.getElementById('suppression-more');
     suppressionLoadingMore = true;
-    if (more) more.textContent = 'Loading more...';
+    if (more) more.textContent = i18n.t('Loading more...');
     try {
         const data = await fetchSuppressionPage(next, suppressionQuery);
         if (seq !== suppressionSeq) return;
@@ -618,20 +612,18 @@ async function loadMoreSuppressions() {
     } catch (error) {
         if (seq !== suppressionSeq) return;
         suppressionLoadingMore = false;
-        if (more) more.innerHTML = 'Could not load more suppressions. <button type="button" class="ui-link-row ui-link" onclick="loadMoreSuppressions()">Try again</button>';
+        if (more) more.innerHTML = `${i18n.th('Could not load more suppressions.')} <button type="button" class="ui-link-row ui-link" onclick="loadMoreSuppressions()">${i18n.th('Try again')}</button>`;
     }
 }
 
-// The line under the list: more are coming, or all are shown
 function suppressionShowMore() {
     const more = document.getElementById('suppression-more');
     const left = suppressionPage < suppressionTotalPages;
-    if (more) more.textContent = left ? 'Loading more...'
-        : suppressionTotalPages > 1 ? `All ${uiCountLabel(suppressionItemsById.size, 'suppression', 'suppressions')} shown` : '';
+    if (more) more.textContent = left ? i18n.t('Loading more...')
+        : suppressionTotalPages > 1 ? i18n.t('All {0} shown', uiCountLabel(suppressionItemsById.size, 'suppression', 'suppressions')) : '';
     suppressionWatchMore(left);
 }
 
-// When the end of the list comes near, the next page is asked for
 function suppressionWatchMore(left) {
     if (suppressionMoreObserver) suppressionMoreObserver.disconnect();
     suppressionMoreObserver = null;
@@ -649,42 +641,41 @@ function renderSuppressionItem(s) {
     const REASON_TONE = { hard_bounce: 'fail', soft_bounce: 'warn', deferred_stuck: 'warn', rejected: 'warn', manual: '' };
     const SOURCE_TONE = { auto: 'info', manual: '', import: 'spam', rspamd: 'spam' };
 
-    // Fix #5: Show proper sync status based on active state
     let syncBadge = '<span class="ui-muted">-</span>';
-    if (s.active) {
+    if (suppressionReadOnly()) {
+        syncBadge = `<span class="ui-muted" title="${i18n.th('Sync with Rspamd is off')}">${i18n.th('Off')}</span>`;
+    } else if (s.active) {
         syncBadge = s.synced_to_rspamd
-            ? '<span class="ui-text-ok" title="Synced to Rspamd">Synced</span>'
-            : `<span class="ui-text-warn" title="${suppressionSyncLocked() ? 'Not synced: syncing to Rspamd needs the Read-Write API key' : 'Waiting to be written to Rspamd'}">⟳ Pending</span>`;
+            ? `<span class="ui-text-ok" title="${i18n.th('Synced to Rspamd')}">${i18n.th('Synced')}</span>`
+            : `<span class="ui-text-warn" title="${suppressionSyncLocked() ? i18n.th('Not synced: syncing to Rspamd needs the Read-Write API key') : i18n.th('Waiting to be written to Rspamd')}">${i18n.th('⟳ Pending')}</span>`;
     } else if (!s.synced_to_rspamd) {
-        // Disabled or expired, and still blocking in Rspamd until it is removed there
-        syncBadge = '<span class="ui-text-warn" title="Waiting to be removed from Rspamd">⟳ Pending</span>';
+        syncBadge = `<span class="ui-text-warn" title="${i18n.th('Waiting to be removed from Rspamd')}">${i18n.th('⟳ Pending')}</span>`;
     }
 
-    // For domain regex entries like /.+@example\.com/i, show clean domain
     const displayEmail = _cleanRegexDomain(s.email);
     const isRegexDomain = displayEmail !== s.email;
-    const expiry = s.expires_in ? `Expires in ${escapeHtml(s.expires_in.human)}`
-        : (!s.expires_at && s.active ? '<span class="ui-text-spam">∞ Permanent</span>' : '-');
+    const expiry = s.expires_in ? i18n.th('Expires in {0}', s.expires_in.human)
+        : (!s.expires_at && s.active ? `<span class="ui-text-spam">${i18n.th('∞ Permanent')}</span>` : '-');
 
     return `
         <div class="ui-tr${!s.active ? ' ui-row-off' : ''}">
             <div class="ui-td ui-q-who">
-                <div>${copyableText(displayEmail)}
-                    ${isRegexDomain ? `<span class="ui-tag ui-tag-info" title="${escapeHtml(s.email)}">Domain</span>` : ''}
-                    ${!s.active ? uiTag('Inactive', '') : ''}
-                    ${s.is_expired ? uiTag('Expired', 'fail') : ''}</div>
+                <div>${uiEntity(isRegexDomain ? 'domain' : 'address', displayEmail)}
+                    ${isRegexDomain ? `<span class="ui-tag ui-tag-info" title="${escapeHtml(s.email)}">${i18n.th('Domain')}</span>` : ''}
+                    ${!s.active ? uiTag(i18n.t('Inactive'), '') : ''}
+                    ${s.is_expired ? uiTag(i18n.t('Expired'), 'fail') : ''}</div>
                 ${s.notes ? `<small title="${escapeHtml(s.notes)}">${escapeHtml(s.notes)}</small>` : ''}
             </div>
-            <span class="ui-td ui-td-wrap">${uiTag(s.reason.replace('_', ' '), REASON_TONE[s.reason] || '')} ${suppressionSourceTag(s.source, SOURCE_TONE)}</span>
-            <span class="ui-td"><small class="ui-sec-unit">Bounces </small>${s.bounce_count > 0 ? `${escapeHtml(String(s.bounce_count))} <small class="ui-muted">(H:${escapeHtml(String(s.hard_bounce_count))} S:${escapeHtml(String(s.soft_bounce_count))})</small>` : '<span class="ui-muted">-</span>'}</span>
+            <span class="ui-td ui-td-wrap">${uiTag(suppressionReasonLabel(s.reason), REASON_TONE[s.reason] || '')} ${suppressionSourceTag(s.source, SOURCE_TONE)}</span>
+            <span class="ui-td"><small class="ui-sec-unit">${i18n.th('Bounces')} </small>${s.bounce_count > 0 ? `${escapeHtml(String(s.bounce_count))} <small class="ui-muted">${i18n.th('(H:{0} S:{1})', String(s.hard_bounce_count), String(s.soft_bounce_count))}</small>` : '<span class="ui-muted">-</span>'}</span>
             <span class="ui-td">${expiry}</span>
             <span class="ui-td">${syncBadge}</span>
-            <span class="ui-td"><small class="ui-sec-unit">Added </small>${uiTime(s.created_at, formatAgo(s.created_at), { title: formatTime(s.created_at) })}</span>
+            <span class="ui-td"><small class="ui-sec-unit">${i18n.th('Added')} </small>${uiTime(s.created_at, formatAgo(s.created_at), { title: formatTime(s.created_at) })}</span>
             <span class="ui-td ui-td-end ui-row-actions">
-                <button onclick="showBlockDetails(${Number(s.id)})" class="ui-btn ui-btn-sm">Block details</button>
-                <button onclick="showEditSuppressionModalById(${Number(s.id)})" class="ui-btn ui-btn-sm" title="Edit suppression">Edit</button>
-                <button onclick="toggleSuppression(${Number(s.id)}, ${!s.active})" class="ui-btn ui-btn-sm" title="${s.active ? 'Deactivate' : 'Reactivate'}">${s.active ? 'Disable' : 'Enable'}</button>
-                <button onclick="deleteSuppression(${Number(s.id)}, '${escapeJsArg(s.email)}')" class="ui-btn ui-btn-sm ui-btn-danger" title="Delete permanently">Delete</button>
+                <button onclick="showBlockDetails(${Number(s.id)})" class="ui-btn ui-btn-sm">${i18n.th('Block details')}</button>
+                <button onclick="showEditSuppressionModalById(${Number(s.id)})" class="ui-btn ui-btn-sm" title="${i18n.th('Edit suppression')}" data-acts="outbound">${i18n.th('Edit')}</button>
+                <button onclick="toggleSuppressionOnce(${Number(s.id)}, ${!s.active}, this)" class="ui-btn ui-btn-sm" data-acts="outbound" title="${s.active ? i18n.th('Deactivate') : i18n.th('Reactivate')}">${s.active ? i18n.th('Disable') : i18n.th('Enable')}</button>
+                <button onclick="deleteSuppression(${Number(s.id)}, '${escapeJsArg(s.email)}')" class="ui-btn ui-btn-sm ui-btn-danger" title="${i18n.th('Delete permanently')}" data-acts="outbound">${i18n.th('Delete')}</button>
             </span>
         </div>
     `;
@@ -699,80 +690,74 @@ async function loadSuppressionStats() {
         if (!response.ok) return;
 
         const stats = await response.json();
-        // The Outbound summary, under the page title on both tabs
         const summary = document.getElementById('suppression-summary');
         if (summary) {
             const n = Number(stats.active) || 0;
-            summary.textContent = n ? `${n.toLocaleString()} ${n === 1 ? 'recipient' : 'recipients'} blocked.` : 'No recipients blocked.';
+            summary.textContent = stats.sync_on === false ? i18n.t('Suppressions are not synced with Rspamd.')
+                : n ? i18n.tn(n, '{0} recipient blocked.', '{0} recipients blocked.', n.toLocaleString()) : i18n.t('No recipients blocked.');
         }
 
         container.innerHTML = `
-            <div class="ui-kpi"><b>${escapeHtml(String(stats.active))}</b>Active</div>
-            <div class="ui-kpi"><b class="${stats.hard_bounce ? 'ui-fail' : ''}">${escapeHtml(String(stats.hard_bounce))}</b>Hard Bounces</div>
-            <div class="ui-kpi"><b class="${stats.soft_bounce ? 'ui-warn' : ''}">${escapeHtml(String(stats.soft_bounce))}</b>Soft Bounces</div>
-            <div class="ui-kpi"><b>${escapeHtml(String(stats.pending_sync))}</b>Pending Sync</div>
+            <div class="ui-kpi"><b>${escapeHtml(String(stats.active))}</b>${i18n.th('Active')}</div>
+            <div class="ui-kpi"><b class="${stats.hard_bounce ? 'ui-fail' : ''}">${escapeHtml(String(stats.hard_bounce))}</b>${i18n.th('Hard Bounces')}</div>
+            <div class="ui-kpi"><b class="${stats.soft_bounce ? 'ui-warn' : ''}">${escapeHtml(String(stats.soft_bounce))}</b>${i18n.th('Soft Bounces')}</div>
+            <div class="ui-kpi"><b>${escapeHtml(String(stats.pending_sync))}</b>${i18n.th('Pending Sync')}</div>
         `;
     } catch (error) {
         console.error('Failed to load suppression stats:', error);
     }
 }
 
-// =============================================================================
-// SUPPRESSION CRUD
-// =============================================================================
-
-// A small v3 dialog; clicking the backdrop leaves it open, like before
-// ── Block details: why an address is blocked, kept with it ──
 const BLOCK_EVENT_TITLES = {
-    hard_bounce: 'Delivery failed', soft_bounce: 'Delivery delayed', rejected: 'Delivery rejected',
-    deferred_stuck: 'Stuck in queue', added: 'Added manually', imported: 'Imported from CSV',
-    enabled: 'Enabled manually', disabled: 'Disabled manually', expiry_changed: 'Expiry changed',
-    notes_changed: 'Notes changed', before_upgrade: 'Last saved reason', loaded_from_rspamd: 'Loaded from Rspamd',
-    added_in_rspamd: 'Added in Rspamd'
+    hard_bounce: i18n.t('Delivery failed'), soft_bounce: i18n.t('Delivery delayed'), rejected: i18n.t('Delivery rejected'),
+    deferred_stuck: i18n.t('Stuck in queue'), added: i18n.t('Added manually'), imported: i18n.t('Imported from CSV'),
+    enabled: i18n.t('Enabled manually'), disabled: i18n.t('Disabled manually'), expiry_changed: i18n.t('Expiry changed'),
+    notes_changed: i18n.t('Notes changed'), before_upgrade: i18n.t('Last saved reason'), loaded_from_rspamd: i18n.t('Loaded from Rspamd'),
+    added_in_rspamd: i18n.t('Added in Rspamd')
 };
 
-// Rows loaded back from this app's part of the Rspamd map after Suppressions was off
-const SUPPRESSION_SOURCE_LABELS = { rspamd: 'From Rspamd' };
-const SUPPRESSION_SOURCE_TIPS = { rspamd: "Added in mailcow to this app's Rspamd section, or loaded back from it. Permanent. Automatic processing does not change this entry; you can edit or delete it." };
+const SUPPRESSION_SOURCE_LABELS = { rspamd: i18n.t('From Rspamd'), auto: i18n.t('Automatic'), manual: i18n.t('Manual'), import: i18n.t('Imported') };
+const SUPPRESSION_SOURCE_TIPS = { rspamd: i18n.t("Added in mailcow to this app's Rspamd section, or loaded back from it. Permanent. Automatic processing does not change this entry; you can edit or delete it.") };
 
 function suppressionSourceTag(source, tones) {
-    const tag = uiTag(SUPPRESSION_SOURCE_LABELS[source] || source || 'manual', tones[source] || '');
+    const tag = uiTag(SUPPRESSION_SOURCE_LABELS[source || 'manual'] || source, tones[source] || '');
     const tip = SUPPRESSION_SOURCE_TIPS[source];
     return tip ? tag.replace('<span class="ui-tag', `<span title="${escapeHtml(tip)}" class="ui-tag`) : tag;
 }
-const BLOCK_OUTCOMES = { created: ['Blocked', 'fail'], activated: ['Blocked again', 'fail'], extended: ['Block extended', 'warn'],
-    counted: ['Counted, not blocked yet', ''] };
+const BLOCK_OUTCOMES = { created: [i18n.t('Blocked'), 'fail'], activated: [i18n.t('Blocked again'), 'fail'], extended: [i18n.t('Block extended'), 'warn'],
+    counted: [i18n.t('Counted, not blocked yet'), ''], kept: [i18n.t('Counted, block unchanged'), ''] };
 let blockDetailsState = null;
 
 function blockEventHtml(e) {
-    const field = (label, value, mono) => value ? `<dt>${label}</dt><dd${mono ? ' class="ui-mono"' : ''}>${escapeHtml(String(value))}</dd>` : '';
+    const field = (label, value, mono) => value ? `<dt>${escapeHtml(label)}</dt><dd${mono ? ' class="ui-mono"' : ''}>${escapeHtml(String(value))}</dd>` : '';
+    const entityField = (label, value) => value ? `<dt>${escapeHtml(label)}</dt><dd>${uiEntity('address', String(value), { plain: true })}</dd>` : '';
     const outcome = BLOCK_OUTCOMES[e.outcome];
     const message = e.correlation_key
         ? (e.message_available
-            ? `<button type="button" class="ui-btn ui-btn-sm" onclick="viewMessageDetails('${escapeJsArg(e.correlation_key)}')">Open message</button>`
-            : '<small class="ui-muted">No longer in Messages</small>')
-        : (['added', 'imported'].includes(e.kind) && !e.queue_id ? '<small class="ui-muted">No message was linked to this entry.</small>' : '');
-    const ids = field('Queue ID', e.queue_id, true) + field('Message-ID', e.message_id, true);
+            ? `<button type="button" class="ui-btn ui-btn-sm" onclick="viewMessageDetails('${escapeJsArg(e.correlation_key)}')">${i18n.th('Open message')}</button>`
+            : `<small class="ui-muted">${i18n.th('No longer in Messages')}</small>`)
+        : (['added', 'imported'].includes(e.kind) && !e.queue_id ? `<small class="ui-muted">${i18n.th('No message was linked to this entry.')}</small>` : '');
+    const ids = field(i18n.t('Queue ID'), e.queue_id, true) + field(i18n.t('Message-ID'), e.message_id, true);
     const lines = (e.log_lines || []).map(l => `${escapeHtml(formatTime(l.time))}  ${escapeHtml(l.program || '')}: ${escapeHtml(l.message || '')}`).join('\n');
     const bounce = ['hard_bounce', 'soft_bounce', 'rejected', 'deferred_stuck'].includes(e.kind);
     const logs = bounce || e.queue_id
-        ? `<details class="ui-block-logs"><summary>Saved logs</summary>
+        ? `<details class="ui-block-logs"><summary>${i18n.th('Saved logs')}</summary>
             ${ids ? `<dl class="ui-block-fields">${ids}</dl>` : ''}
-            ${lines ? `<pre class="ui-block-pre">${lines}</pre>` : '<p class="ui-muted">No logs saved for this event.</p>'}
-            ${e.logs_shortened ? '<p class="ui-muted">Some log details were shortened.</p>' : ''}
+            ${lines ? `<pre class="ui-block-pre">${lines}</pre>` : `<p class="ui-muted">${i18n.th('No logs saved for this event.')}</p>`}
+            ${e.logs_shortened ? `<p class="ui-muted">${i18n.th('Some log details were shortened.')}</p>` : ''}
           </details>` : '';
     return `<article class="ui-block-event">
-        <header><b>${BLOCK_EVENT_TITLES[e.kind] || escapeHtml(e.kind)}</b>${outcome ? ' ' + uiTag(outcome[0], outcome[1]) : ''}
-            <small class="ui-muted" title="Recorded">${escapeHtml(formatTime(e.recorded_at))}</small></header>
+        <header><b>${escapeHtml(BLOCK_EVENT_TITLES[e.kind] || e.kind)}</b>${outcome ? ' ' + uiTag(outcome[0], outcome[1]) : ''}
+            <small class="ui-muted" title="${i18n.th('Recorded')}">${escapeHtml(formatTime(e.recorded_at))}</small></header>
         <dl class="ui-block-fields">
-            ${field('Message time', e.message_time ? formatTime(e.message_time) : null)}
-            ${field('Reason', e.kind === 'before_upgrade' || !bounce ? e.reason : null)}
-            ${field('Server reply', e.server_reply)}
-            ${field('From', e.sender)}${field('To', bounce ? e.recipient : null)}${field('Subject', e.subject)}
-            ${field('Notes', e.notes)}
-            ${['added', 'enabled', 'expiry_changed'].includes(e.kind) ? field('Expires', e.expires_at ? formatTime(e.expires_at) : 'Never') : ''}
+            ${field(i18n.t('Message time'), e.message_time ? formatTime(e.message_time) : null)}
+            ${field(i18n.t('Reason'), (e.kind === 'before_upgrade' || !bounce) && e.reason ? suppressionReasonLabel(e.reason) : null)}
+            ${field(i18n.t('Server reply'), e.server_reply)}
+            ${entityField(i18n.t('From'), e.sender)}${entityField(i18n.t('To'), bounce ? e.recipient : null)}${field(i18n.t('Subject'), e.subject)}
+            ${field(i18n.t('Notes'), e.notes)}
+            ${['added', 'enabled', 'expiry_changed'].includes(e.kind) ? field(i18n.t('Expires'), e.expires_at ? formatTime(e.expires_at) : i18n.t('Never')) : ''}
         </dl>
-        ${e.kind === 'before_upgrade' ? '<p class="ui-muted">Older details were not saved.</p>' : ''}
+        ${e.kind === 'before_upgrade' ? `<p class="ui-muted">${i18n.th('Older details were not saved.')}</p>` : ''}
         ${message}${logs}
     </article>`;
 }
@@ -782,11 +767,9 @@ async function showBlockDetails(id, more) {
     if (!more) {
         if (existing) existing.remove();
         blockDetailsState = { id, page: 0, events: [], total: 0, email: '' };
-        // Details only, nothing typed: a click outside closes it. Escape closes the top
-        // dialog only (router.js): a message opened from here closes first
         const closeDetails = () => document.getElementById('block-details-modal')?.remove();
-        suppressionDialog('block-details-modal', 'Block details', '<div id="block-details-body"><div class="ui-loading" role="status"><div class="loading"></div></div></div>',
-            '<button type="button" class="ui-btn" onclick="document.getElementById(\'block-details-modal\').remove()">Close</button>',
+        suppressionDialog('block-details-modal', i18n.t('Block details'), '<div id="block-details-body"><div class="ui-loading" role="status"><div class="loading"></div></div></div>',
+            `<button type="button" class="ui-btn" data-cancel onclick="document.getElementById('block-details-modal').remove()">${i18n.th('Close')}</button>`,
             { size: 'md', close: closeDetails, backdropClose: closeDetails });
     }
     const body = document.getElementById('block-details-body');
@@ -796,77 +779,75 @@ async function showBlockDetails(id, more) {
     state.loading = true;
     try {
         const res = await authenticatedFetch(`/api/suppressions/${Number(id)}/events?page=${state.page + 1}`);
-        if (!res.ok) throw new Error();
+        if (!res.ok) throw await responseError(res);
         const data = await res.json();
         state.page += 1;
         state.events = state.events.concat(data.events);
         state.total = data.total;
         state.email = _cleanRegexDomain(data.suppression.email);
     } catch (e) {
-        body.innerHTML = '<p class="ui-text-fail">Could not load block details. Try again.</p>';
+        body.innerHTML = `<p class="ui-text-fail">${i18n.th('Could not load block details: {0}', uiErrorText(e))}</p>`;
         return;
     } finally {
         state.loading = false;
     }
     const older = state.events.length < state.total
-        ? `<button type="button" class="ui-btn ui-btn-sm" onclick="showBlockDetails(${Number(id)}, true)">Show older</button>` : '';
+        ? `<button type="button" class="ui-btn ui-btn-sm" onclick="showBlockDetails(${Number(id)}, true)">${i18n.th('Show older')}</button>` : '';
     body.innerHTML = `<p class="ui-block-who">${escapeHtml(state.email)}</p>`
-        + (state.events.length ? state.events.map(blockEventHtml).join('') : '<p class="ui-muted">No block details saved.</p>')
+        + (state.events.length ? state.events.map(blockEventHtml).join('') : `<p class="ui-muted">${i18n.th('No block details saved.')}</p>`)
         + older;
 }
 
-// The suppression dialogs (Add, Edit, Block details). Their X asks before it drops
-// what was typed, as Cancel does (uiCancelDialog); Block details passes its own
 function suppressionDialog(id, title, body, actions, { size = 'sm', close = () => uiCancelDialog(id), backdropClose = null } = {}) {
     return uiDialog({ id, title, size, close, backdropClose, bodyClass: 'ui-form', body, foot: actions }).backdrop;
 }
 
-// A block made from a queued message (Queue > Suppress) keeps that message in its Block details
 let suppressionFromQueue = null;
+let suppressionAfterAdd = null;
 
-function showAddSuppressionModal(prefillEmail, queueId) {
+function showAddSuppressionModal(prefillEmail, queueId, { notes = 'Added from queue page', onAdded = null } = {}) {
     suppressionFromQueue = queueId && prefillEmail ? { email: String(prefillEmail).toLowerCase(), queueId } : null;
-    suppressionDialog('add-suppression-modal', 'Add Suppression', `
-        <label><span class="ui-label">Type</span>
+    suppressionAfterAdd = typeof onAdded === 'function' ? onAdded : null;
+    suppressionDialog('add-suppression-modal', i18n.t('Add Suppression'), `
+        <label><span class="ui-label">${i18n.th('Type')}</span>
             <select id="new-suppression-type" class="ui-select" onchange="updateSuppressionInputPlaceholder()">
-                <option value="email">Email Address</option>
-                <option value="domain">Domain</option>
+                <option value="email">${i18n.th('Email Address')}</option>
+                <option value="domain">${i18n.th('Domain')}</option>
             </select>
         </label>
-        <label><span id="new-suppression-label" class="ui-label">Email Address</span>
+        <label><span class="ui-label"><span id="new-suppression-label">${i18n.th('Email Address')}</span> <span class="ui-text-fail">*</span></span>
             <input type="text" id="new-suppression-email" class="ui-input" placeholder="user@example.com">
             <small id="new-suppression-hint" class="ui-muted hidden"></small>
         </label>
-        <label><span class="ui-label">Reason</span>
+        <label><span class="ui-label">${i18n.th('Reason')}</span>
             <select id="new-suppression-reason" class="ui-select">
-                <option value="manual">Manual</option>
-                <option value="hard_bounce">Hard Bounce</option>
-                <option value="soft_bounce">Soft Bounce</option>
-                <option value="deferred_stuck">Deferred Stuck</option>
-                <option value="rejected">Rejected</option>
+                <option value="manual">${i18n.th('Manual')}</option>
+                <option value="hard_bounce">${i18n.th('Hard Bounce')}</option>
+                <option value="soft_bounce">${i18n.th('Soft Bounce')}</option>
+                <option value="deferred_stuck">${i18n.th('Deferred Stuck')}</option>
+                <option value="rejected">${i18n.th('Rejected')}</option>
             </select>
         </label>
-        <label><span class="ui-label">Notes (optional)</span>
-            <input type="text" id="new-suppression-notes" class="ui-input" placeholder="Reason for suppression...">
+        <label><span class="ui-label">${i18n.th('Notes (optional)')}</span>
+            <input type="text" id="new-suppression-notes" class="ui-input" placeholder="${i18n.th('Reason for suppression...')}">
         </label>
         <div>
             <label class="ui-check-label">
                 <input type="checkbox" id="new-suppression-permanent" class="ui-check" checked onchange="toggleCreateExpiryField()">
-                Permanent block
+                ${i18n.th('Permanent block')}
             </label>
-            <label id="new-suppression-expiry-row" class="hidden ui-form-sub"><span class="ui-label">Expires after (days)</span>
+            <label id="new-suppression-expiry-row" class="hidden ui-form-sub"><span class="ui-label">${i18n.th('Expires after (days)')}</span>
                 <input type="number" id="new-suppression-expiry-days" min="1" max="365" value="7" class="ui-input">
             </label>
         </div>
     `, `
-        <button onclick="uiCancelDialog('add-suppression-modal')" class="ui-btn">Cancel</button>
-        <button onclick="createSuppression()" class="ui-btn ui-btn-primary">Add Suppression</button>
+        <button onclick="uiCancelDialog('add-suppression-modal')" class="ui-btn" data-cancel>${i18n.th('Cancel')}</button>
+        <button data-acts="outbound" onclick="createSuppressionOnce(this)" class="ui-btn ui-btn-primary">${i18n.th('Add Suppression')}</button>
     `);
 
-    // Pre-fill email if provided (e.g., from queue page)
     if (prefillEmail) {
         document.getElementById('new-suppression-email').value = prefillEmail;
-        document.getElementById('new-suppression-notes').value = 'Added from queue page';
+        document.getElementById('new-suppression-notes').value = notes || '';
     }
 
     uiGuardDialog(document.getElementById('add-suppression-modal'));
@@ -881,12 +862,12 @@ function updateSuppressionInputPlaceholder() {
     if (!input) return;
     
     if (type === 'domain') {
-        label.textContent = 'Domain Name';
+        label.textContent = i18n.t('Domain Name');
         input.placeholder = 'example.com';
-        hint.textContent = 'Enter the domain name only. It will be stored as a regex pattern: /^.+@example\\.com$/i';
+        hint.textContent = i18n.t('Enter the domain name only. It will be stored as a regex pattern: {0}', '/^.+@example\\.com$/i');
         hint.classList.remove('hidden');
     } else {
-        label.textContent = 'Email Address';
+        label.textContent = i18n.t('Email Address');
         input.placeholder = 'user@example.com';
         hint.textContent = '';
         hint.classList.add('hidden');
@@ -905,29 +886,38 @@ function toggleCreateExpiryField() {
     }
 }
 
+function createSuppressionOnce(button) {
+    return uiOnce(button || 'suppression-add', createSuppression, button, i18n.t('Adding...'));
+}
+function suppressionDomainInput(value) {
+    return String(value).trim().toLowerCase().replace(/^@/, '').replace(/\.$/, '');
+}
+
 async function createSuppression() {
-    let email = document.getElementById('new-suppression-email').value.trim();
+    if (!uiMayAct('outbound')) return;
+    const field = document.getElementById('new-suppression-email');
+    let email = field.value.trim();
     const type = document.getElementById('new-suppression-type').value;
     const reason = document.getElementById('new-suppression-reason').value;
     const notes = document.getElementById('new-suppression-notes').value.trim();
-    
+
     if (!email) {
-        showToast(type === 'domain' ? 'Domain name is required' : 'Email address is required', 'error');
+        uiFieldProblem(field, type === 'domain' ? i18n.t('Enter a domain name.') : i18n.t('Enter an email address.'));
         return;
     }
-    
-    // Fix #5: Convert domain to regex pattern
+
     if (type === 'domain') {
-        // If user entered a raw domain, convert to regex
         if (!email.startsWith('/')) {
-            // Only a plain hostname can be turned into a pattern safely. Escaping
-            // just the dots left every other metacharacter (and the / delimiter)
-            // free to change the regex that ends up in the Rspamd map.
-            if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(email)) {
-                showToast('Enter a plain domain name, for example example.com', 'error');
+            const domain = suppressionDomainInput(email);
+            if (domain.startsWith('*.')) {
+                uiFieldProblem(field, i18n.t('Enter the domain without "*." - only that domain is blocked, not its subdomains.'));
                 return;
             }
-            email = `/^.+@${escapeRegex(email)}$/i`;
+            if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(domain)) {
+                uiFieldProblem(field, i18n.t('Enter a plain domain name, for example example.com'));
+                return;
+            }
+            email = `/^.+@${escapeRegex(domain)}$/i`;
         }
     }
     
@@ -943,34 +933,32 @@ async function createSuppression() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, type, reason, notes: notes || null, permanent, expires_at: expiresAt,
-                // Only while the address is still the queued message's recipient
                 queue_id: suppressionFromQueue && suppressionFromQueue.email === String(email).toLowerCase() ? suppressionFromQueue.queueId : null })
         });
         
         if (!response.ok) {
             const err = await response.json().catch(() => ({}));
-            // A 409 is a duplicate, unless the server says the sync is off
             if (response.status === 409 && !(err.detail && err.detail.code)) {
-                showToast('This address is already suppressed', 'error');
+                showToast(i18n.t('This address is already suppressed'), 'error');
                 return;
             }
-            throw new Error(suppressionErrorText(err, 'Failed to create suppression'));
+            throw new Error(i18n.t('Failed to create suppression: {0}', uiHttpErrorText(response.status, err)));
         }
-        
-        showToast(`Suppression added: ${email}`, 'success');
+
+        showToast(i18n.t('Suppression added: {0}', email), 'success');
         uiCloseSavedDialog('add-suppression-modal');
         loadSuppressions();
         loadSuppressionStats();
-        // Fix #4: Auto-sync to Rspamd after changes
         autoSyncToRspamd();
+        const after = suppressionAfterAdd;
+        suppressionAfterAdd = null;
+        if (after) after();
         
     } catch (error) {
-        showToast(error.message, 'error');
+        showToast(uiErrorText(error), 'error');
     }
 }
 
-// The rows of the list on screen, by id. The Edit button passes only the id,
-// so no stored value is ever written into an inline handler.
 const suppressionItemsById = new Map();
 
 function showEditSuppressionModalById(id) {
@@ -980,40 +968,39 @@ function showEditSuppressionModalById(id) {
 
 function showEditSuppressionModal(s) {
     const isPermanent = !s.expires_at;
-    // The expiry field holds a wall time in the app's zone; saving reads it back the same way
     const currentExpiry = s.expires_at ? toZonedInputValue(s.expires_at) : '';
 
-    suppressionDialog('edit-suppression-modal', 'Edit Suppression', `
+    suppressionDialog('edit-suppression-modal', i18n.t('Edit Suppression'), `
         <p class="ui-mono ui-muted">${escapeHtml(s.email)}</p>
         <div class="ui-md-ids ui-form-facts">
-            <div class="ui-md-fact"><span>Reason</span><div>${escapeHtml(s.reason.replace('_', ' '))}</div></div>
-            <div class="ui-md-fact"><span>Source</span><div>${escapeHtml(SUPPRESSION_SOURCE_LABELS[s.source] || s.source || 'manual')}</div></div>
-            ${s.bounce_count > 0 ? `<div class="ui-md-fact"><span>Bounces</span><div>${escapeHtml(String(s.bounce_count))}</div></div>` : ''}
-            <div class="ui-md-fact"><span>Created</span><div>${formatTime(s.created_at)}</div></div>
+            <div class="ui-md-fact"><span>${i18n.th('Reason')}</span><div>${escapeHtml(suppressionReasonLabel(s.reason))}</div></div>
+            <div class="ui-md-fact"><span>${i18n.th('Source')}</span><div>${escapeHtml(SUPPRESSION_SOURCE_LABELS[s.source || 'manual'] || s.source)}</div></div>
+            ${s.bounce_count > 0 ? `<div class="ui-md-fact"><span>${i18n.th('Bounces')}</span><div>${escapeHtml(String(s.bounce_count))}</div></div>` : ''}
+            <div class="ui-md-fact"><span>${i18n.th('Created')}</span><div>${formatTime(s.created_at)}</div></div>
         </div>
-        <label><span class="ui-label">Notes</span>
-            <input type="text" id="edit-suppression-notes" value="${escapeHtml(s.notes || '')}" class="ui-input" placeholder="Notes...">
+        <label><span class="ui-label">${i18n.th('Notes')}</span>
+            <input type="text" id="edit-suppression-notes" value="${escapeHtml(s.notes || '')}" class="ui-input" placeholder="${i18n.th('Notes...')}">
         </label>
         <div>
             <label class="ui-check-label">
                 <input type="checkbox" id="edit-suppression-permanent" class="ui-check" ${isPermanent ? 'checked' : ''} onchange="toggleEditExpiryField()">
-                Permanent block
+                ${i18n.th('Permanent block')}
             </label>
             <div id="edit-suppression-expiry-row" class="ui-form-sub ${isPermanent ? 'hidden' : ''}">
-                <label><span class="ui-label">Expiry date & time</span>
+                <label><span class="ui-label">${i18n.th('Expiry date & time')}</span>
                     <input type="datetime-local" id="edit-suppression-expiry" value="${currentExpiry}" data-shown="${currentExpiry}" class="ui-input">
                 </label>
                 <div class="ui-chip-row">
-                    <button onclick="extendExpiryBy(7)" class="ui-chip">+7 days</button>
-                    <button onclick="extendExpiryBy(14)" class="ui-chip">+14 days</button>
-                    <button onclick="extendExpiryBy(30)" class="ui-chip">+30 days</button>
-                    <button onclick="extendExpiryBy(90)" class="ui-chip">+90 days</button>
+                    <button onclick="extendExpiryBy(7)" class="ui-chip">${i18n.th('+7 days')}</button>
+                    <button onclick="extendExpiryBy(14)" class="ui-chip">${i18n.th('+14 days')}</button>
+                    <button onclick="extendExpiryBy(30)" class="ui-chip">${i18n.th('+30 days')}</button>
+                    <button onclick="extendExpiryBy(90)" class="ui-chip">${i18n.th('+90 days')}</button>
                 </div>
             </div>
         </div>
     `, `
-        <button onclick="uiCancelDialog('edit-suppression-modal')" class="ui-btn">Cancel</button>
-        <button onclick="saveEditSuppression(${Number(s.id)})" class="ui-btn ui-btn-primary">Save Changes</button>
+        <button onclick="uiCancelDialog('edit-suppression-modal')" class="ui-btn" data-cancel>${i18n.th('Cancel')}</button>
+        <button data-acts="outbound" onclick="saveEditSuppressionOnce(${Number(s.id)}, this)" class="ui-btn ui-btn-primary">${i18n.th('Save Changes')}</button>
     `);
     uiGuardDialog(document.getElementById('edit-suppression-modal'));
 }
@@ -1026,7 +1013,6 @@ function toggleEditExpiryField() {
             row.classList.add('hidden');
         } else {
             row.classList.remove('hidden');
-            // If no date set, default to 7 days from now
             const input = document.getElementById('edit-suppression-expiry');
             if (input && !input.value) input.value = toZonedInputValue(addDaysInZone(new Date(), 7));
         }
@@ -1040,22 +1026,24 @@ function extendExpiryBy(days) {
     input.value = toZonedInputValue(addDaysInZone(base, days));
 }
 
+function saveEditSuppressionOnce(id, button) {
+    return uiOnce(button || `suppression-edit:${id}`, () => saveEditSuppression(id), button, i18n.t('Saving...'));
+}
 async function saveEditSuppression(id) {
+    if (!uiMayAct('outbound')) return;
     const notes = document.getElementById('edit-suppression-notes')?.value.trim() || null;
     const permanent = document.getElementById('edit-suppression-permanent')?.checked ?? true;
     
     let expiresAt;
     if (permanent) {
-        expiresAt = 'null';  // clear expiry = permanent
+        expiresAt = 'null';
     } else {
         const input = document.getElementById('edit-suppression-expiry');
         const expiry = fromZonedInputValue(input?.value);
         if (!expiry) {
-            showToast('Please set an expiry date', 'error');
+            showToast(i18n.t('Please set an expiry date'), 'error');
             return;
         }
-        // The field holds whole minutes: an expiry nobody touched is not sent,
-        // so it keeps its seconds
         const wasPermanent = !(suppressionItemsById.get(id) || {}).expires_at;
         expiresAt = !wasPermanent && input.value === input.dataset.shown ? undefined : expiry.toISOString();
     }
@@ -1067,19 +1055,23 @@ async function saveEditSuppression(id) {
             body: JSON.stringify({ notes, expires_at: expiresAt })
         });
         
-        if (!response.ok) throw await suppressionFailure(response, 'Failed to update');
-        
-        showToast('Suppression updated', 'success');
+        if (!response.ok) throw await suppressionFailure(response, i18n.mark('Failed to update: {0}'));
+
+        showToast(i18n.t('Suppression updated'), 'success');
         uiCloseSavedDialog('edit-suppression-modal');
         loadSuppressions();
         loadSuppressionStats();
         autoSyncToRspamd();
     } catch (error) {
-        showToast(error.message, 'error');
+        showToast(uiErrorText(error), 'error');
     }
 }
 
+function toggleSuppressionOnce(id, newActive, button) {
+    return uiOnce(`suppression-toggle:${id}`, () => toggleSuppression(id, newActive), button);
+}
 async function toggleSuppression(id, newActive) {
+    if (!uiMayAct('outbound')) return;
     try {
         const response = await authenticatedFetch(`/api/suppressions/${id}`, {
             method: 'PUT',
@@ -1087,50 +1079,41 @@ async function toggleSuppression(id, newActive) {
             body: JSON.stringify({ active: newActive })
         });
         
-        if (!response.ok) throw await suppressionFailure(response, 'Failed to update');
-        
-        showToast(`Suppression ${newActive ? 'activated' : 'deactivated'}`, 'success');
+        if (!response.ok) throw await suppressionFailure(response, i18n.mark('Failed to update: {0}'));
+
+        showToast(newActive ? i18n.t('Suppression activated') : i18n.t('Suppression deactivated'), 'success');
         loadSuppressions();
         loadSuppressionStats();
-        // Fix #4: Auto-sync to Rspamd after changes
         autoSyncToRspamd();
     } catch (error) {
-        showToast(error.message, 'error');
+        showToast(uiErrorText(error), 'error');
     }
 }
 
 async function deleteSuppression(id, email) {
-    if (!await showConfirmModal({ title: 'Delete Suppression', message: `Delete suppression for ${email}? This cannot be undone.`, confirmText: 'Delete', isDangerous: true })) return;
-    
+    if (!uiMayAct('outbound')) return;
+    if (!await showConfirmModal({ title: i18n.t('Delete suppression'), message: i18n.t('Delete suppression for {0}? This cannot be undone.', email), confirmText: i18n.t('Delete'), isDangerous: true })) return;
+
     try {
         const response = await authenticatedFetch(`/api/suppressions/${id}`, { method: 'DELETE' });
-        if (!response.ok) throw await suppressionFailure(response, 'Failed to delete');
-        
-        showToast(`Suppression deleted: ${email}`, 'success');
+        if (!response.ok) throw await suppressionFailure(response, i18n.mark('Failed to delete: {0}'));
+
+        showToast(i18n.t('Suppression deleted: {0}', email), 'success');
         loadSuppressions();
         loadSuppressionStats();
-        // Fix #4: Auto-sync to Rspamd after changes
         autoSyncToRspamd();
     } catch (error) {
-        showToast(error.message, 'error');
+        showToast(uiErrorText(error), 'error');
     }
 }
 
-// =============================================================================
-// SYNC & IMPORT/EXPORT
-// =============================================================================
-
-// What a sync says about the list brought in step with Rspamd first
 function suppressionListChangeText(changed) {
     if (!changed || !(changed.list_added || changed.list_removed)) return '';
-    return `List updated from Rspamd: ${Number(changed.list_added || 0)} added, ${Number(changed.list_removed || 0)} deleted.`;
+    return i18n.t('List updated from Rspamd: {0} added, {1} deleted.', Number(changed.list_added || 0), Number(changed.list_removed || 0));
 }
 
-// After a change on the page, while the list is synced with Rspamd: what
-// mailcow changed comes in first, then the change is written
 async function autoSyncToRspamd() {
-    // Asked every time: the server skips it at once while the sync is off,
-    // and a state read before the sync was turned on may be out of date
+    if (!uiMayAct('outbound')) return;
     try {
         const response = await authenticatedFetch('/api/suppressions/sync?after_change=true', { method: 'POST' });
         const body = await response.json().catch(() => ({}));
@@ -1156,6 +1139,7 @@ function exportSuppressions() {
 }
 
 async function importSuppressions(event) {
+    if (!uiMayAct('outbound')) return;
     const file = event.target.files[0];
     if (!file) return;
     
@@ -1168,16 +1152,15 @@ async function importSuppressions(event) {
             body: formData
         });
         
-        if (!response.ok) throw await suppressionFailure(response, 'The file could not be imported');
+        if (!response.ok) throw await responseError(response);
         
         const result = await response.json();
-        showToast(`Imported ${result.imported} suppressions (${result.skipped} skipped)`, 'success');
+        showToast(i18n.t('Imported {0} suppressions ({1} skipped)', result.imported, result.skipped), 'success');
         loadSuppressions();
         loadSuppressionStats();
-        // Fix #4: Auto-sync after import too
         autoSyncToRspamd();
     } catch (error) {
-        showToast('Import failed: ' + error.message, 'error');
+        showToast(i18n.t('Import failed: {0}', uiErrorText(error)), 'error');
     }
     
     event.target.value = '';
@@ -1193,10 +1176,6 @@ function clearSuppressionFilters() {
     loadSuppressions(1);
 }
 
-// The More menu of Suppressions is a popover (index.html): a click outside, Escape
-// and a choice close it. Its button is the one toggle. A press on the button while
-// the menu is open already closes it (the click outside), so the click that ends
-// that press must not open it again: the state is read when the press begins
 let suppressionMenuWasOpen = null;
 document.addEventListener('pointerdown', event => {
     if (!(event.target instanceof Element) || !event.target.closest('#suppression-more-btn')) return;
@@ -1215,57 +1194,20 @@ function toggleSuppressionMoreMenu() {
 }
 
 
-// =============================================================================
-// HELPER FUNCTIONS
-// =============================================================================
-
-/**
- * Static map descriptions lookup (fallback if backend sends Rspamd's technical description)
- */
-const _MAP_META_DESCRIPTIONS = {
-    'global_mime_from_blacklist.map': 'Block emails by From header address',
-    'global_mime_from_whitelist.map': 'Allow emails by From header address',
-    'global_smtp_from_blacklist.map': 'Block by envelope sender address',
-    'global_smtp_from_whitelist.map': 'Allow by envelope sender address',
-    'global_rcpt_blacklist.map': 'Block sending to these recipient addresses',
-    'global_rcpt_whitelist.map': 'Allow sending to these recipient addresses',
-    'fishy_tlds.map': 'Suspicious TLDs (only fired in combination with bad words)',
-    'bad_words.map': 'Bad words (only fired in combination with fishy TLDs)',
-    'bad_words_de.map': 'German bad words (only fired in combination with fishy TLDs)',
-    'bad_languages.map': 'Blocked languages',
-    'bulk_header.map': 'Bulk/mass mail header patterns',
-    'bad_header.map': 'Junk mail header patterns',
-    'monitoring_nolog.map': 'Hosts excluded from logging',
-};
-
-function _getMapMetaDescription(filename) {
-    return _MAP_META_DESCRIPTIONS[filename] || null;
-}
-
-/**
- * Extract clean domain from regex pattern like /.+@example\.com/i → example.com
- */
 function _cleanRegexDomain(email) {
     if (!email || !email.startsWith('/')) return email;
-    // Match both the anchored form /^.+@example\.com$/i (optionally with the
-    // wizard's subdomain group) and the legacy unanchored /.+@example\.com/i
     const match = email.match(/^\/\^?\.\+@(?:\(\.\+\\\.\)\?)?(.+?)\$?\/i?$/);
     if (match) {
-        // Unescape dots: example\.com → example.com
         return match[1].replace(/\\\./g, '.');
     }
     return email;
 }
 
-/**
- * Regex Wizard - toggle panel visibility
- */
 function toggleRegexWizard() {
     const panel = document.getElementById('regex-wizard-panel');
     if (panel) {
         panel.classList.toggle('hidden');
         if (!panel.classList.contains('hidden')) {
-            // Focus input when opened
             const input = document.getElementById('regex-wizard-input');
             if (input) input.focus();
             updateRegexWizardPreview();
@@ -1273,9 +1215,6 @@ function toggleRegexWizard() {
     }
 }
 
-/**
- * Regex Wizard - update input label, placeholder, and preview based on selected type
- */
 function updateRegexWizardPreview() {
     const type = document.getElementById('regex-wizard-type').value;
     const input = document.getElementById('regex-wizard-input');
@@ -1285,12 +1224,11 @@ function updateRegexWizardPreview() {
     const explain = document.getElementById('regex-wizard-explain');
     const addBtn = document.getElementById('regex-wizard-add-btn');
     
-    // Update label & placeholder based on type
     const config = {
-        email:          { label: 'Email address',  placeholder: 'user@example.com' },
-        domain:         { label: 'Domain',          placeholder: 'example.com' },
-        tld:            { label: 'TLD',             placeholder: 'xyz' },
-        keyword:        { label: 'Keyword',         placeholder: 'sale' },
+        email:          { label: i18n.t('Email address'),  placeholder: 'user@example.com' },
+        domain:         { label: i18n.t('Domain'),          placeholder: 'example.com' },
+        tld:            { label: i18n.t('TLD'),             placeholder: 'xyz' },
+        keyword:        { label: i18n.t('Keyword'),         placeholder: 'sale' },
     };
     
     const c = config[type] || config.email;
@@ -1305,35 +1243,29 @@ function updateRegexWizardPreview() {
         return;
     }
     
-    // Generate regex based on type
     let pattern = '';
     let explanation = '';
     
-    // Escape special regex characters in user input
     const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     
     switch (type) {
         case 'email':
-            // The map is a regexp map: a bare address would match as a
-            // substring (e@example.com also hits alice@example.com), so an
-            // exact match needs anchors
             pattern = `/^${value.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$/i`;
-            explanation = `Blocks exactly: ${value}`;
+            explanation = i18n.t('Blocks exactly: {0}', value);
             break;
-        case 'domain':
-            // Anchored, with the @ boundary and optional subdomain labels
-            pattern = `/^.+@(.+\\.)?${escaped}$/i`;
-            explanation = `Blocks: *@${value} and all subdomains (e.g. *@sub.${value})`;
+        case 'domain': {
+            const domain = suppressionDomainInput(value).replace(/^\*\./, '');
+            pattern = `/^.+@(.+\\.)?${escapeRegex(domain)}$/i`;
+            explanation = i18n.t('Blocks: *@{0} and all subdomains (e.g. *@sub.{0})', domain);
             break;
+        }
         case 'tld':
-            // Match any address ending in .tld
             pattern = `/^.+\\.${escaped}$/i`;
-            explanation = `Blocks all addresses from .${value} domains`;
+            explanation = i18n.t('Blocks all addresses from .{0} domains', value);
             break;
         case 'keyword':
-            // Match keyword anywhere in the address
             pattern = `/.*${escaped}.*/i`;
-            explanation = `Blocks any address containing "${value}"`;
+            explanation = i18n.t('Blocks any address containing "{0}"', value);
             break;
     }
     
@@ -1343,9 +1275,6 @@ function updateRegexWizardPreview() {
     addBtn.disabled = false;
 }
 
-/**
- * Regex Wizard - add the generated pattern to the textarea
- */
 function regexWizardAdd() {
     const result = document.getElementById('regex-wizard-result');
     const textarea = document.getElementById('map-editor-content');
@@ -1355,7 +1284,6 @@ function regexWizardAdd() {
     const pattern = result.textContent;
     if (!pattern) return;
     
-    // Append to end of textarea content
     let content = textarea.value;
     if (content && !content.endsWith('\n')) {
         content += '\n';
@@ -1363,16 +1291,12 @@ function regexWizardAdd() {
     content += pattern;
     textarea.value = content;
     
-    // Trigger change event
     textarea.dispatchEvent(new Event('input'));
     
-    // Show success feedback
-    showToast(`Pattern added: ${pattern}`, 'success');
+    showToast(i18n.t('Pattern added: {0}', pattern), 'success');
     
-    // Clear input for next entry
     input.value = '';
     updateRegexWizardPreview();
     
-    // Scroll textarea to bottom to show the new entry
     textarea.scrollTop = textarea.scrollHeight;
 }

@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>Login - mailcow Logs Viewer</title>
     
-    <!-- App icons -->
     <link rel="icon" href="/static/assets/icons/favicon.ico" sizes="any">
     <link rel="icon" type="image/svg+xml" href="/static/assets/icons/app-icon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/icons/favicon-32x32.png">
@@ -14,8 +13,8 @@
     <meta name="theme-color" content="#0f172a">
     
     <style>.hidden{display:none}</style>
-    <link rel="stylesheet" href="/static/assets/css/utilities.css?v=1">
-    <link rel="stylesheet" href="/static/assets/css/ui.css?v=23">
+    <link rel="stylesheet" href="/static/assets/css/utilities.css?v=">
+    <link rel="stylesheet" href="/static/assets/css/ui.css?v=">
     <style>
         .loading {
             border: 3px solid var(--ui-line);
@@ -36,11 +35,18 @@
         <div class="ui-login-head">
             <img id="app-logo" src="" alt="" class="ui-login-logo hidden">
             <img id="default-logo" src="/static/assets/icons/app-icon.svg" alt="" class="ui-login-logo">
-            <h1 id="app-title" class="ui-h1">mailcow Logs Viewer</h1>
+            <h1 id="app-title" class="ui-h1" translate="no">mailcow Logs Viewer</h1>
             <p class="ui-muted">Please enter your credentials to continue</p>
         </div>
         
-        <!-- OAuth2 Login Section -->
+        <div id="login-notice" class="hidden ui-banner ui-banner-warn ui-login-notice" role="status">
+            <span id="login-notice-text"></span>
+        </div>
+
+        <div id="login-error" class="hidden ui-banner ui-banner-fail ui-login-notice" role="alert">
+            <span id="login-error-text"></span>
+        </div>
+
         <div id="oauth2-section" class="hidden ui-login-oauth">
             <button 
                 type="button"
@@ -51,11 +57,10 @@
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
                 </svg>
-                <span id="oauth2-login-text">Login with <span id="oauth2-provider-name">OAuth2</span></span>
+                <span id="oauth2-login-text">Login with <span>OAuth2</span></span>
             </button>
         </div>
         
-        <!-- OR Separator (only shown when both OAuth2 and Basic Auth are available) -->
         <div id="auth-separator" class="hidden ui-login-or">
             <div class="ui-login-or-rule">
                 <div class="ui-login-or-line"></div>
@@ -65,12 +70,7 @@
             </div>
         </div>
         
-        <!-- Basic Auth Login Form -->
         <form id="login-form" onsubmit="handleLogin(event)" class="ui-login-form">
-            <div id="login-error" class="hidden ui-banner ui-banner-fail" role="alert">
-                <span id="login-error-text"></span>
-            </div>
-            
             <div>
                 <label for="login-username" class="ui-label">
                     Username
@@ -123,10 +123,11 @@
                 </span>
             </button>
         </form>
+        <button type="button" class="ui-btn ui-btn-sm ui-login-lang hidden" data-lang-menu title="Language"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg><span data-lang-current translate="no"></span><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg></button>
     </div>
 
+    <script src="/static/i18n.js?v="></script>
     <script>
-        // Initialize dark mode
         function initDarkMode() {
             const theme = localStorage.getItem('theme');
             const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -138,13 +139,9 @@
             }
         }
         
-        // Initialize dark mode immediately
         initDarkMode();
+        i18n.menus();
 
-        // The page asked for before signing in (?next=), checked the same way as
-        // the server's safe_return_path: only a local path, never another site.
-        // What is returned is rebuilt from the parsed address on this site's
-        // origin, never the value as given.
         function safeReturnPath(value) {
             if (!value || value.length > 2048 || !value.startsWith('/') || value.startsWith('//')
                 || /[\\\x00-\x1f\x7f]/.test(value)) return '/';
@@ -156,20 +153,26 @@
             }
             if (url.origin !== window.location.origin) return '/';
             if (url.pathname === '/login' || /^\/(login|api|static)\//.test(url.pathname)) return '/';
-            return url.pathname + url.search + url.hash;
+            const path = url.pathname + url.search + url.hash;
+            if (path.startsWith('//') || path.includes('\\')) return '/';
+            return path;
         }
         const returnTo = safeReturnPath(new URLSearchParams(window.location.search).get('next'));
         
-        // The credentials are used once, here, to obtain a session cookie.
-        // Nothing about them is kept in the browser: the cookie the backend
-        // sets is HttpOnly, so no script on the page (or injected into it) can
-        // read it, and there is no password in sessionStorage to steal.
+        // btoa() alone throws on a password outside Latin-1
+        function basicCredentials(username, password) {
+            const bytes = new TextEncoder().encode(`${username}:${password}`);
+            let binary = '';
+            bytes.forEach(b => { binary += String.fromCharCode(b); });
+            return btoa(binary);
+        }
+
         async function startSession(username, password) {
             const response = await fetch('/api/auth/session', {
                 method: 'POST',
                 credentials: 'include',
                 headers: {
-                    'Authorization': `Basic ${btoa(`${username}:${password}`)}`
+                    'Authorization': `Basic ${basicCredentials(username, password)}`
                 }
             });
             return response;
@@ -186,10 +189,8 @@
             const submitText = document.getElementById('login-submit-text');
             const submitLoading = document.getElementById('login-submit-loading');
             
-            // Hide error
             if (errorDiv) errorDiv.classList.add('hidden');
             
-            // Show loading
             if (submitText) submitText.classList.add('hidden');
             if (submitLoading) submitLoading.classList.remove('hidden');
             if (submitBtn) submitBtn.disabled = true;
@@ -197,54 +198,49 @@
             try {
                 const response = await startSession(username, password);
                 if (response.ok) {
-                    // Success - redirect to main app using replace to avoid loop
                     window.location.replace(returnTo);
                 } else {
                     const message = response.status === 429
-                        ? 'Too many login attempts. Please try again later.'
+                        ? i18n.t('Too many login attempts. Please try again later.')
                         : response.status === 503
-                            ? 'Login capacity reached. Please try again later.'
-                            : response.status === 401
-                                ? 'Invalid username or password'
-                                : 'Unable to sign in. Please try again later.';
+                            ? i18n.t('Login capacity reached. Please try again later.')
+                            : response.status === 409
+                                ? i18n.t('Sign-in settings just changed. Please sign in again.')
+                                : response.status === 401
+                                    ? i18n.t('Invalid username or password')
+                                    : i18n.t('Unable to sign in. Please try again later.');
                     const error = new Error(message);
                     error.loginResponse = true;
                     throw error;
                 }
             } catch (error) {
-                // Show error (always show user-friendly message for failed login)
                 if (errorDiv) {
                     errorDiv.classList.remove('hidden');
                     if (errorText) {
                         errorText.textContent = error.loginResponse
-                            ? error.message : 'Unable to connect. Check your connection and try again.';
+                            ? error.message : i18n.t('Unable to connect. Check your connection and try again.');
                     }
                 }
                 
-                // Clear password field
                 const passwordField = document.getElementById('login-password');
                 if (passwordField) passwordField.value = '';
             } finally {
-                // Hide loading
                 if (submitText) submitText.classList.remove('hidden');
                 if (submitLoading) submitLoading.classList.add('hidden');
                 if (submitBtn) submitBtn.disabled = false;
             }
         }
 
-        // The password in plain text while the button is pressed
         function togglePasswordShown() {
             const field = document.getElementById('login-password');
             const button = document.getElementById('login-show-password');
             const shown = field.type === 'password';
             field.type = shown ? 'text' : 'password';
             button.setAttribute('aria-pressed', String(shown));
-            button.title = shown ? 'Hide password' : 'Show password';
+            button.title = shown ? i18n.t('Hide password') : i18n.t('Show password');
             field.focus();
         }
 
-        // A note under the password while Caps Lock is on. Only key and mouse
-        // events know the key's state; leaving the field hides the note
         function showCapsLock(event) {
             if (typeof event.getModifierState !== 'function') return;
             document.getElementById('login-caps').classList.toggle('hidden', !event.getModifierState('CapsLock'));
@@ -256,12 +252,10 @@
             field.addEventListener('blur', () => document.getElementById('login-caps').classList.add('hidden'));
         })();
 
-        // OAuth2 login handler
         function handleOAuth2Login() {
             window.location.href = '/api/auth/login' + (returnTo !== '/' ? `?next=${encodeURIComponent(returnTo)}` : '');
         }
         
-        // Check for OAuth2 callback errors
         function checkForErrors() {
             const urlParams = new URLSearchParams(window.location.search);
             const error = urlParams.get('error');
@@ -269,57 +263,81 @@
                 const errorDiv = document.getElementById('login-error');
                 const errorText = document.getElementById('login-error-text');
                 if (errorDiv && errorText) {
-                    let errorMessage = 'Authentication failed';
+                    let errorMessage = i18n.t('Authentication failed');
                     switch(error) {
                         case 'oauth2_error':
-                            errorMessage = 'OAuth2 authentication failed. Please try again.';
+                            errorMessage = i18n.t('OAuth2 authentication failed. Please try again.');
                             break;
                         case 'invalid_state':
-                            errorMessage = 'Invalid authentication state. Please try again.';
+                            errorMessage = i18n.t('Invalid authentication state. Please try again.');
                             break;
                         case 'missing_code':
-                            errorMessage = 'Authentication code missing. Please try again.';
+                            errorMessage = i18n.t('Authentication code missing. Please try again.');
                             break;
                         case 'no_token':
-                            errorMessage = 'Failed to obtain access token. Please try again.';
+                            errorMessage = i18n.t('Failed to obtain access token. Please try again.');
                             break;
                         case 'session_capacity':
-                            errorMessage = 'Login capacity reached. Please try again later.';
+                            errorMessage = i18n.t('Login capacity reached. Please try again later.');
+                            break;
+                        case 'sign_in_changed':
+                            errorMessage = i18n.t('Sign-in settings just changed. Please sign in again.');
+                            break;
+                        case 'no_access':
+                            errorMessage = i18n.t('Your account has no access to this app. Ask an administrator.');
                             break;
                         case 'server_error':
-                            errorMessage = 'Server error during authentication. Please try again.';
+                            errorMessage = i18n.t('Server error during authentication. Please try again.');
                             break;
                     }
                     errorText.textContent = errorMessage;
                     errorDiv.classList.remove('hidden');
                 }
-                // Clean up URL
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
         }
         
-        // Load app title and configure login options on page load
+        function showSignOutReason() {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (!urlParams.has('reason')) return;
+            let message = '';
+            switch (urlParams.get('reason')) {
+                case 'session_idle':
+                    message = i18n.t('You were signed out because there was no activity. Sign in again to continue.');
+                    break;
+                case 'session_expired':
+                    message = i18n.t('Your session reached its maximum length. Sign in again to continue.');
+                    break;
+                case 'access_changed':
+                    message = i18n.t('Your access changed. Sign in again.');
+                    break;
+            }
+            if (message) {
+                document.getElementById('login-notice-text').textContent = message;
+                document.getElementById('login-notice').classList.remove('hidden');
+            }
+            urlParams.delete('reason');
+            const rest = urlParams.toString();
+            window.history.replaceState({}, document.title, window.location.pathname + (rest ? `?${rest}` : ''));
+        }
+
         document.addEventListener('DOMContentLoaded', async () => {
-            // Check for errors first
+            showSignOutReason();
             checkForErrors();
             
-            // First check if authentication is enabled
             try {
                 const infoResponse = await fetch('/api/info');
                 if (infoResponse.ok) {
                     const infoData = await infoResponse.json();
-                    // If authentication is disabled, redirect to main app
                     if (!infoData.auth_enabled) {
                         window.location.replace(returnTo);
                         return;
                     }
                 }
             } catch (e) {
-                // If we can't check, assume auth is enabled for safety
                 console.warn('Could not check auth status, assuming enabled');
             }
             
-            // Check authentication provider info
             let oauth2Enabled = false;
             let basicAuthEnabled = false;
             
@@ -330,21 +348,18 @@
                     oauth2Enabled = providerData.oauth2_enabled || false;
                     basicAuthEnabled = providerData.basic_auth_enabled || false;
                     
-                    // Show OAuth2 section if enabled
                     if (oauth2Enabled) {
                         const oauth2Section = document.getElementById('oauth2-section');
                         if (oauth2Section) {
                             oauth2Section.classList.remove('hidden');
                         }
                         
-                        // Update provider name
-                        const providerNameEl = document.getElementById('oauth2-provider-name');
-                        if (providerNameEl && providerData.provider_name) {
-                            providerNameEl.textContent = providerData.provider_name;
+                        const loginTextEl = document.getElementById('oauth2-login-text');
+                        if (loginTextEl) {
+                            loginTextEl.textContent = i18n.t('Login with {0}', providerData.provider_name || 'OAuth2');
                         }
                     }
                     
-                    // Hide Basic Auth form if not enabled
                     if (!basicAuthEnabled) {
                         const loginForm = document.getElementById('login-form');
                         if (loginForm) {
@@ -354,11 +369,9 @@
                 }
             } catch (e) {
                 console.warn('Could not fetch authentication provider info:', e);
-                // Fallback: assume Basic Auth is available if we can't check
                 basicAuthEnabled = true;
             }
             
-            // Show OR separator only if both OAuth2 and Basic Auth are available
             if (oauth2Enabled && basicAuthEnabled) {
                 const separator = document.getElementById('auth-separator');
                 if (separator) {
@@ -366,7 +379,6 @@
                 }
             }
             
-            // Already signed in? Both login methods end up with a session cookie.
             try {
                 const statusResponse = await fetch('/api/auth/status', { credentials: 'include' });
                 if (statusResponse.ok) {
@@ -377,17 +389,15 @@
                     }
                 }
             } catch (e) {
-                // Not authenticated, continue
             }
             
-            // Load app branding
             try {
                 const response = await fetch('/api/info');
                 if (response.ok) {
                     const data = await response.json();
                     if (data.app_title) {
                         document.getElementById('app-title').textContent = data.app_title;
-                        document.title = `Login - ${data.app_title}`;
+                        document.title = i18n.t('Login - {0}', data.app_title);
                     }
                     if (data.app_logo_url) {
                         const logoImg = document.getElementById('app-logo');
@@ -397,7 +407,6 @@
                     }
                 }
             } catch (e) {
-                // Ignore errors
             }
         });
     </script>

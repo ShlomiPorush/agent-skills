@@ -6,7 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>mailcow Logs Viewer</title>
 
-    <!-- App icons -->
     <link rel="icon" href="/static/assets/icons/favicon.ico" sizes="any">
     <link rel="icon" type="image/svg+xml" href="/static/assets/icons/app-icon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/icons/favicon-32x32.png">
@@ -14,25 +13,22 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/icons/apple-touch-icon.png">
     <meta name="theme-color" content="#0f172a">
 
-    <!-- A folded sidebar is set before the page draws, so it never flashes open -->
+    <!-- Run any later, a folded sidebar would flash open while the page draws. -->
     <script>try { if (localStorage.getItem('navCollapsed') === '1') document.documentElement.classList.add('ui-nav-collapsed'); } catch (e) {}</script>
-    <!-- The .hidden rule the scripts rely on, before any stylesheet loads -->
+    <!-- Any later, the elements the scripts hide could show while the stylesheets load. -->
     <style>.hidden{display:none}</style>
-    <script src="/static/assets/libs/marked.min.js"></script>
-    <script src="/static/assets/libs/purify.min.js?v=2"></script>
-    <script src="/static/assets/libs/chart.umd.min.js?v=2"></script>
+    <script src="/static/assets/libs/marked.umd.js?v="></script>
+    <script src="/static/assets/libs/purify.min.js?v="></script>
+    <script src="/static/assets/libs/chart.umd.min.js?v="></script>
     <link rel="stylesheet" href="/static/assets/libs/github-markdown.min.css">
-    <!-- Utility classes still used by the markup, compiled once
-         (.github/scripts/build-utilities-css.sh); the design system comes last -->
-    <link rel="stylesheet" href="/static/assets/css/utilities.css?v=2">
-    <link rel="stylesheet" href="/static/assets/css/ui.css?v=78">
+    <link rel="stylesheet" href="/static/assets/css/utilities.css?v=">
+    <link rel="stylesheet" href="/static/assets/css/ui.css?v=">
     <style>
         .tab-active {
             border-bottom: 2px solid #3b82f6;
             color: #3b82f6;
         }
 
-        /* Sub-tabs inside a page (DMARC, Mailbox Stats), in the v3 tokens */
         .modal-tab-sm {
             padding: 0.5rem 1rem;
             border-bottom: 2px solid transparent;
@@ -82,8 +78,6 @@
             -webkit-overflow-scrolling: touch;
         }
 
-        /* Slim, rounded scrollbars matching both themes instead of the
-           browser default */
         * {
             scrollbar-width: thin;
             scrollbar-color: rgb(156 163 175 / 0.6) transparent;
@@ -125,8 +119,6 @@
             background: transparent;
         }
 
-        /* Markdown styling for changelog */
-        /* GitHub markdown styling for changelog - override background colors */
         .update-changelog-content.markdown-body,
         #changelog-content.markdown-body {
             background-color: transparent !important;
@@ -138,25 +130,20 @@
             width: 100%;
         }
 
-        /* Override GitHub markdown CSS background colors */
         .markdown-body {
             background-color: transparent !important;
         }
 
-        /* Force text color in dark mode */
         .dark .update-changelog-content.markdown-body,
         .dark #changelog-content.markdown-body {
             color: rgb(243 244 246) !important;
-            /* gray-100 - white text in dark mode */
         }
 
         .dark .update-changelog-content.markdown-body *,
         .dark #changelog-content.markdown-body * {
             color: rgb(243 244 246) !important;
-            /* gray-100 - white text in dark mode */
         }
 
-        /* Links and callout titles keep their colour; the rule above made them plain text */
         .dark .update-changelog-content.markdown-body a,
         .dark #changelog-content.markdown-body a,
         .dark .update-changelog-content.markdown-body .markdown-alert-title,
@@ -186,7 +173,6 @@
         .dark #changelog-content.markdown-body h5,
         .dark #changelog-content.markdown-body h6 {
             color: rgb(243 244 246) !important;
-            /* gray-100 - white text in dark mode */
         }
 
         .dark .update-changelog-content.markdown-body p,
@@ -196,7 +182,6 @@
         .dark #changelog-content.markdown-body li,
         .dark #changelog-content.markdown-body span {
             color: rgb(243 244 246) !important;
-            /* gray-100 - white text in dark mode */
         }
 
         .update-changelog-content.markdown-body h1,
@@ -347,7 +332,6 @@
             border-color: #30363d;
         }
 
-        /* Click-to-copy styles */
         .copyable {
             display: inline-flex;
             align-items: center;
@@ -381,8 +365,6 @@
             opacity: 1;
         }
 
-        /* Mail content (subjects, rule values) reads in its own direction via
-           dir="auto" but stays aligned with its label in the LTR layout */
         [dir="auto"] {
             text-align: left;
         }
@@ -393,15 +375,13 @@
 </head>
 
 <body class="min-h-screen">
-    <!-- Main App Content -->
     <div id="app-content" class="ui-shell">
-        <!-- Phones: a slim top bar with the page name and the Needs attention bell -->
         <header class="ui-mtop">
             <a href="/" onclick="navigateTo('dashboard'); return false;" class="ui-mtop-home" aria-label="Dashboard" title="Dashboard">
                 <img id="mtop-logo" src="/static/assets/icons/app-icon.svg" alt="" class="ui-mtop-logo">
             </a>
             <span class="ui-mtop-titles">
-                <small id="mtop-app-title" class="ui-mtop-app">mailcow Logs Viewer</small>
+                <small id="mtop-app-title" class="ui-mtop-app" translate="no">mailcow Logs Viewer</small>
                 <span id="current-tab-label" class="ui-page-label">Dashboard</span>
             </span>
             <button type="button" id="ui-bell-phone" class="ui-icon-btn ui-bell" aria-haspopup="dialog" aria-expanded="false" aria-label="Needs attention" title="Needs attention" onclick="attnWindowOpen(this)"><svg width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.66V5a2 2 0 10-4 0v.34A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg><span class="ui-bell-n is-none" aria-hidden="true"></span></button>
@@ -410,33 +390,28 @@
             </div>
         </header>
 
-        <!-- Wide screens: one bar on top with the app's name and the menu toggle, then the
-             page's title and its actions, moved up from the page while it is open (placeTopbar) -->
         <header id="ui-topbar" class="ui-topbar">
             <div id="ui-topbar-brand" class="ui-topbar-brand"></div>
             <div id="ui-topbar-title" class="ui-topbar-title"></div>
-            <!-- The search: pages, settings, messages, domains, mailboxes and addresses (search.js) -->
             <div id="ui-gs" class="ui-gs" role="search">
                 <div class="ui-gs-box">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
                     <input type="search" id="ui-gs-input" placeholder="Search everything" aria-label="Search everything" autocomplete="off"
-                        role="combobox" aria-expanded="false" aria-controls="ui-gs-panel" enterkeyhint="search">
+                        role="combobox" aria-haspopup="grid" aria-expanded="false" aria-controls="ui-gs-grid" enterkeyhint="search">
                     <kbd class="ui-gs-key" aria-hidden="true">/</kbd>
                     <button type="button" id="ui-gs-cancel" class="ui-gs-cancel">Cancel</button>
                 </div>
                 <div id="ui-gs-panel" class="ui-gs-panel"></div>
             </div>
             <div id="ui-topbar-actions" class="ui-topbar-actions"></div>
-            <!-- Needs attention from any page with this bar (app.js attnWindowOpen) -->
             <button type="button" id="ui-bell" class="ui-icon-btn ui-bell" aria-haspopup="dialog" aria-expanded="false" aria-label="Needs attention" title="Needs attention" onclick="attnWindowOpen(this)"><svg width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.66V5a2 2 0 10-4 0v.34A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg><span class="ui-bell-n is-none" aria-hidden="true"></span></button>
         </header>
 
-        <!-- Sidebar: brand, server card, navigation with counters, versions and tools -->
         <nav class="ui-sidenav" aria-label="Main">
             <a href="/" onclick="navigateTo('dashboard'); return false;" class="ui-brand">
                 <img id="app-logo" src="" alt="" class="hidden">
                 <img id="default-logo" src="/static/assets/icons/app-icon.svg" alt="">
-                <span id="app-title">mailcow Logs Viewer</span>
+                <span id="app-title" translate="no">mailcow Logs Viewer</span>
             </a>
             <button type="button" id="ui-nav-toggle" class="ui-icon-btn ui-nav-toggle" onclick="toggleNavCollapsed()" aria-label="Collapse menu" title="Collapse menu"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path></svg></button>
             <button type="button" class="ui-server" onclick="navigateTo('status')" title="Server status">
@@ -447,7 +422,7 @@
                                     clip-rule="evenodd"></path>
                             </svg>
                         </span>
-                <span class="ui-server-text"><b id="ui-server-host">mailcow</b><small id="ui-server-problems">Checking...</small></span>
+                <span class="ui-server-text"><b id="ui-server-host" translate="no">mailcow</b><small id="ui-server-problems">Checking...</small></span>
             </button>
 
             <div class="ui-nav-group" data-nav-group>
@@ -479,51 +454,39 @@
             </div>
         
             <footer id="app-footer" class="ui-side-foot">
-                <div class="ui-side-line"><span id="app-name-footer" class="hidden">mailcow Logs Viewer</span><span id="app-version-footer">v1.4.2</span>
-                    <button id="update-badge" onclick="navigateTo('settings')" class="hidden ui-side-link">Update Available</button></div>
-                <div class="ui-side-line"><span id="mailcow-version-footer"></span>
-                    <button id="mailcow-update-badge" class="hidden ui-side-link">Update Available</button><button id="mailcow-update-icon"
-                            class="ui-icon-btn ui-icon-btn-sm hidden ui-text-info"
-                            title="mailcow update available">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
-                                </path>
-                            </svg>
-                        </button></div>
-                <div id="ui-utilities" class="ui-utilities">
-                    <button id="theme-toggle" onclick="toggleDarkMode()" class="ui-icon-btn" title="Switch theme" aria-label="Switch theme">
-                            <svg id="theme-toggle-dark-icon" class="w-5 h-5 hidden" fill="currentColor"
-                                viewBox="0 0 20 20">
-                                <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path>
-                            </svg>
-                            <svg id="theme-toggle-light-icon" class="w-5 h-5 hidden" fill="currentColor"
-                                viewBox="0 0 20 20">
-                                <path
-                                    d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"
-                                    fill-rule="evenodd" clip-rule="evenodd"></path>
-                            </svg>
+                <div class="ui-side-line"><span id="app-version-footer" translate="no" data-limited-hide>v1.4.2</span><span id="mailcow-version-footer" translate="no"></span></div>
+                <div class="ui-side-line"><button id="update-badge" class="hidden ui-side-link">Update Available</button><button id="mailcow-update-badge" class="hidden ui-side-link">Update Available</button></div>
+                <div class="ui-account-row">
+                    <button type="button" id="ui-account-btn" class="ui-account" popovertarget="ui-account-menu" title="Account menu">
+                        <span id="ui-account-avatar" class="ui-avatar" aria-hidden="true" data-initials=""><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg></span>
+                        <span class="ui-account-text"><b id="ui-user-name" translate="no"></b><span id="ui-account-role"></span></span>
+                    </button>
+                    <div id="ui-utilities" class="ui-utilities">
+                        <button type="button" id="theme-toggle" onclick="cycleTheme()" class="ui-icon-btn" title="Theme" aria-label="Theme">
+                            <svg class="ui-theme-system" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                            <svg class="ui-theme-light" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                            <svg class="ui-theme-dark" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
                         </button>
-                    <button onclick="handleLogout()" id="logout-btn" class="hidden ui-icon-btn" title="Logout" aria-label="Logout"><svg class="w-4 h-4 inline me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
-                                </path>
-                            </svg></button>
-                    <a href="https://github.com/ShlomiPorush/mailcow-logs-viewer" target="_blank" rel="noopener noreferrer" class="ui-icon-btn" title="Created with ❤️ - GitHub" aria-label="GitHub"><svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-                            </svg><span class="hidden">GitHub</span></a>
-                    <button onclick="loadContainerLogs()" class="ui-icon-btn" title="View Container Logs" aria-label="View Container Logs"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z">
-                                </path>
-                            </svg></button>
+                    </div>
                 </div>
-                    <!-- Container Logs Modal -->
+                <div id="ui-account-menu" popover class="ui-menu ui-account-menu" data-align="start" aria-label="Account menu">
+                    <div id="ui-account-head" class="ui-account-head hidden"><b id="ui-account-menu-name" translate="no"></b><span id="ui-account-menu-role"></span></div>
+                    <div class="ui-menu-label">Theme</div>
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" data-theme-choice="light" onclick="chooseTheme('light')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg><span>Light</span></button>
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" data-theme-choice="dark" onclick="chooseTheme('dark')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg><span>Dark</span></button>
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" data-theme-choice="system" onclick="chooseTheme('system')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg><span>System</span></button>
+                    <hr class="ui-menu-sep">
+                    <button type="button" class="ui-menu-lang hidden" data-lang-menu><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg><span>Language</span><span class="ui-lang-current" data-lang-current translate="no"></span></button>
+                    <a onclick="document.getElementById('ui-account-menu').hidePopover()" href="https://shlomiporush.github.io/mailcow-logs-viewer/" target="_blank" rel="noopener noreferrer" id="docs-site-link"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg><span>Documentation</span></a>
+                    <a onclick="document.getElementById('ui-account-menu').hidePopover()" href="/docs" target="_blank" rel="noopener" id="api-docs-link"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg><span>API reference</span></a>
+                    <a onclick="document.getElementById('ui-account-menu').hidePopover()" href="https://github.com/ShlomiPorush/mailcow-logs-viewer" target="_blank" rel="noopener noreferrer"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg><span translate="no">GitHub</span></a>
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" onclick="loadContainerLogs()" data-acts="admin"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg><span>Container log</span></button>
+                    <hr class="ui-menu-sep">
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" onclick="handleLogout()" id="logout-btn" class="hidden ui-menu-signout"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg><span>Sign out</span></button>
+                </div>
             </footer>
         </nav>
 
-        <!-- Phone: bottom tab bar; "More" opens every page in a sheet -->
         <nav class="ui-tabbar" aria-label="Main">
             <button onclick="navigateToMobile('dashboard')" id="tabbar-dashboard" class="ui-tabbar-item" aria-current="page"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"> </path> </svg><span>Dashboard</span></button>
             <button onclick="navigateToMobile('messages')" id="tabbar-messages" class="ui-tabbar-item"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"> </path> </svg><span>Messages</span></button>
@@ -558,26 +521,25 @@
             </div>
             <div class="ui-nav-group" data-nav-group>
                 <button onclick="navigateToMobile('settings')" id="mobile-tab-settings" class="mobile-menu-item"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"> </path> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path> </svg><span class="ui-nav-label">Settings</span></button>
-                <!-- The phone's way to the container log (the sidebar tools are hidden there) -->
-                <button onclick="closeMobileMenu(); loadContainerLogs()" id="mobile-container-logs" class="mobile-menu-item"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg><span class="ui-nav-label">Container log</span></button>
+                <button onclick="closeMobileMenu(); loadContainerLogs()" id="mobile-container-logs" class="mobile-menu-item" data-acts="admin"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg><span class="ui-nav-label">Container log</span></button>
+                <a href="/docs" target="_blank" rel="noopener" onclick="closeMobileMenu()" id="mobile-api-docs-link" class="mobile-menu-item"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg><span class="ui-nav-label">API reference</span></a>
+                <a href="https://shlomiporush.github.io/mailcow-logs-viewer/" target="_blank" rel="noopener noreferrer" onclick="closeMobileMenu()" id="mobile-docs-site-link" class="mobile-menu-item"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg><span class="ui-nav-label">Documentation</span></a>
                 <button onclick="navigateToMobile('about')" id="mobile-tab-about" class="mobile-menu-item"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><span class="ui-nav-label">About</span></button>
+                <button onclick="closeMobileMenu(); handleLogout()" id="mobile-logout" class="mobile-menu-item ui-mobile-logout hidden"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg><span class="ui-nav-label">Sign out</span></button>
+                <button type="button" class="mobile-menu-item ui-mobile-lang hidden" data-lang-menu><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg><span class="ui-nav-label">Language</span><span class="ui-lang-current" data-lang-current translate="no"></span></button>
             </div>
             </div>
         </div>
 
         <div class="ui-main">
-        <!-- Main Content -->
         <div class="ui-content">
 
-            <!-- Dashboard Tab -->
             <div id="content-dashboard" class="tab-content ui-page">
-                <!-- Shown on the Dashboard while no sign-in is configured (app.js loadAppInfo).
-                     Dismiss hides it for good in this browser, for setups where a reverse proxy signs users in. -->
                 <div id="auth-off-banner" class="ui-banner ui-banner-warn ui-auth-banner hidden" role="status">
                     <svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                     <div><b>Authentication is off</b>
                         <p>Anyone who can open this page can see all mail logs and change settings.</p></div>
-                    <button type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'auth' })">Set up sign-in</button>
+                    <button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'auth' })">Set up sign-in</button>
                     <button type="button" class="ui-icon-btn" onclick="dismissAuthOffBanner()" title="Dismiss" aria-label="Dismiss">
                         <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
@@ -594,11 +556,9 @@
 
                 <div class="ui-dash-grid ui-scroll">
                     <div class="ui-col">
-                        <!-- Needs attention: server checks and the security alerts (anomaly detection) -->
                         <section class="ui-panel" id="dashboard-attention-panel">
                             <div class="ui-panel-head">Needs attention <span id="dashboard-attention-count" class="ui-count"></span>
-                                <button type="button" id="dashboard-dismiss-all" onclick="acknowledgeAllSecurityAlerts()" class="is-off ui-btn ui-btn-sm ui-head-actions" aria-label="Dismiss all alerts">Dismiss all<span class="ui-attn-wide">&nbsp;alerts</span></button></div>
-                            <!-- As tall as its items up to a cap; past it they scroll inside -->
+                                <button type="button" id="dashboard-dismiss-all" onclick="acknowledgeAllSecurityAlertsOnce(this)" class="is-off ui-btn ui-btn-sm ui-head-actions" aria-label="Dismiss all alerts" data-acts="alerts">Dismiss all<span class="ui-attn-wide">&nbsp;alerts</span></button></div>
                             <div id="dashboard-attention-scroll" class="ui-attn-scroll" role="region" aria-label="Needs attention" tabindex="0">
                                 <div id="dashboard-attention"></div>
                                 <div id="dashboard-security-alerts" class="hidden"></div>
@@ -612,10 +572,10 @@
                                 <button type="button" id="dashboard-flow-clear" class="ui-icon-btn ui-icon-btn-sm hidden" onclick="pickMailFlowHour(null)" aria-label="Clear" title="Clear">&times;</button>
                                 <span id="dashboard-flow-period" class="ui-seg" role="group" aria-label="Period"><button type="button" data-period="24h" aria-pressed="true" onclick="setDashFlowPeriod('24h')">24<span class="ui-flow-long"> hours</span><span class="ui-flow-short">h</span></button><button type="button" data-period="7d" aria-pressed="false" onclick="setDashFlowPeriod('7d')">7<span class="ui-flow-long"> days</span><span class="ui-flow-short">d</span></button><button type="button" data-period="30d" aria-pressed="false" onclick="setDashFlowPeriod('30d')">30<span class="ui-flow-long"> days</span><span class="ui-flow-short">d</span></button></span></div>
                             <div class="ui-stats">
-                                <button type="button" id="dashboard-flow-messages" class="ui-stat" disabled onclick="openMailFlowHourMessages()" title="Opens these messages. Each message counts once, as on the Messages page; a message to three recipients is one message and three deliveries"><span>Messages<i class="ui-stat-go" aria-hidden="true">&rsaquo;</i></span><b id="stat-messages-24h">0</b><small id="stat-messages-note"></small></button>
-                                <div class="ui-stat"><span>Blocked</span><b id="stat-blocked-24h" class="ui-text-fail">0</b><small id="stat-blocked-note"></small></div>
-                                <div class="ui-stat"><span>Deferred</span><b id="stat-deferred-24h" class="ui-text-warn">0</b><small id="stat-deferred-note"></small></div>
-                                <div class="ui-stat"><span>Auth Fails</span><b id="stat-auth-failures-24h">0</b><small id="stat-auth-failures-note"></small></div>
+                                <button type="button" id="dashboard-flow-messages" class="ui-stat" disabled onclick="openMailFlowHourMessages()" title="Opens these messages. Each message counts once, as on the Messages page; a message to three recipients is one message and three deliveries"><span>Messages<i class="ui-stat-go" aria-hidden="true">&rsaquo;</i></span><b id="stat-messages-24h">-</b><small id="stat-messages-note"></small></button>
+                                <div class="ui-stat"><span>Blocked</span><b id="stat-blocked-24h" class="ui-text-fail">-</b><small id="stat-blocked-note"></small></div>
+                                <div class="ui-stat"><span>Deferred</span><b id="stat-deferred-24h" class="ui-text-warn">-</b><small id="stat-deferred-note"></small></div>
+                                <div class="ui-stat"><span>Auth Fails</span><b id="stat-auth-failures-24h">-</b><small id="stat-auth-failures-note"></small></div>
                             </div>
                             <div id="dashboard-flow-chart" class="ui-flow"></div>
                         </section>
@@ -623,13 +583,11 @@
                     </div>
 
                     <div class="ui-col">
-                        <!-- Security: the Security page's two lists, and which protections are on -->
                         <section class="ui-panel" id="dashboard-security-panel">
                             <div class="ui-panel-head">Security
                                 <button type="button" class="ui-more" onclick="navigateTo('netfilter')">Open Security</button></div>
                             <div id="dashboard-security"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div>
                         </section>
-                        <!-- Server health: one card per area, each opens its Status tab -->
                         <section class="ui-panel" id="dashboard-health-panel">
                             <div class="ui-panel-head">Server health
                                 <button type="button" class="ui-more" onclick="openStatusTab('server')">Status</button></div>
@@ -650,20 +608,18 @@
                 </div>
             </div>
 
-            <!-- Messages Tab -->
             <div id="content-messages" class="tab-content hidden ui-page ui-msgs-page">
                 <div class="ui-msgs">
-                    <!-- Facets: outcome and direction with counts, time, the other filters -->
                     <aside class="ui-facets" aria-label="Filters">
                         <h1 class="ui-h1">Messages <button onclick="showHelpModal('Messages')" class="ui-icon-btn ui-help-btn" title="Help - Messages">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                                 </svg>
                             </button></h1>
-                        <h3>Outcome</h3>
-                        <div id="messages-facet-status" class="ui-fct-list"></div>
-                        <h3>Direction</h3>
-                        <div id="messages-facet-direction" class="ui-fct-list"></div>
+                        <h3 data-noid-hide>Outcome</h3>
+                        <div id="messages-facet-status" class="ui-fct-list" data-noid-hide></div>
+                        <h3 data-noid-hide>Direction</h3>
+                        <div id="messages-facet-direction" class="ui-fct-list" data-noid-hide></div>
                         <h3>Time</h3>
                         <div class="ui-fct-list">
                             <button type="button" onclick="selectMessagesDatePreset('')" data-preset="" class="messages-date-preset-btn ui-fct" aria-pressed="true"><span>All Time</span></button>
@@ -681,29 +637,26 @@
                                     </div>
                                     <button type="button" onclick="applyMessagesCustomDateRange()" class="ui-btn ui-btn-primary ui-btn-block">Apply</button>
                                 </div>
-                                <!-- Hidden inputs for state -->
                                 <input type="hidden" id="messages-date-range" value="">
                                 <input type="hidden" id="messages-start-date" value="">
                                 <input type="hidden" id="messages-end-date" value="">
                             </div>
                         </div>
-                        <button onclick="exportCSV('messages')" class="ui-btn ui-btn-sm ui-fct-export">Export CSV</button>
+                        <button onclick="exportCSV('messages')" class="ui-btn ui-btn-sm ui-fct-export" data-noid-hide>Export CSV</button>
                     </aside>
 
-                    <!-- The list -->
                     <section class="ui-msg-col" aria-label="All Messages">
                         <div class="ui-msg-searchbar">
                             <label class="ui-search"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"></path></svg>
                                 <input type="text" id="messages-filter-search" placeholder="Search (sender, recipient, subject, IP, user)..." aria-label="Search" onkeypress="if(event.key==='Enter') applyMessagesFilters()">
                             </label>
                             <span id="messages-sort" class="ui-msg-sort"></span>
-                            <button type="button" id="messages-filters-btn" class="ui-icon-btn ui-msg-filter-btn" aria-expanded="false" aria-controls="messages-more-filters" title="Filter by sender, recipient, user or IP" onclick="toggleMessagesFilters()"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg><span id="messages-filters-n" class="ui-msg-filter-n hidden"></span></button>
-                            <div id="messages-more-filters" class="ui-msg-filters hidden">
+                            <button type="button" id="messages-filters-btn" data-noid-hide class="ui-icon-btn ui-msg-filter-btn" aria-expanded="false" aria-controls="messages-more-filters" title="Filter by sender, recipient, user or IP" onclick="toggleMessagesFilters()"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg><span id="messages-filters-n" class="ui-msg-filter-n hidden"></span></button>
+                            <div id="messages-more-filters" class="ui-msg-filters hidden" data-noid-hide>
                                 <input type="text" id="messages-filter-sender" class="ui-input" placeholder="Sender" aria-label="Sender" onkeypress="if(event.key==='Enter') applyMessagesFilters()">
                                 <input type="text" id="messages-filter-recipient" class="ui-input" placeholder="Recipient" aria-label="Recipient" onkeypress="if(event.key==='Enter') applyMessagesFilters()">
                                 <input type="text" id="messages-filter-user" class="ui-input" placeholder="Authenticated User" aria-label="Authenticated User" onkeypress="if(event.key==='Enter') applyMessagesFilters()">
                                 <input type="text" id="messages-filter-ip" class="ui-input" placeholder="Source IP" aria-label="Source IP" onkeypress="if(event.key==='Enter') applyMessagesFilters()">
-                                <!-- The facets set these; they stay the single source of the outcome and direction filter -->
                                 <div class="hidden">
                                 <select id="messages-filter-direction" class="ui-select" aria-label="Direction">
                                 <option value="">All Directions</option>
@@ -711,38 +664,28 @@
                                 <option value="outbound">Outbound</option>
                                 <option value="internal">Internal</option>
                                 </select>
-                                <select id="messages-filter-status" class="ui-select" aria-label="Status">
-                                <option value="">All Statuses</option>
-                                <option value="delivered">Delivered</option>
-                                <option value="deferred">Deferred</option>
-                                <option value="bounced">Bounced</option>
-                                <option value="rejected">Rejected</option>
-                                <option value="spam">Spam</option>
-                                <option value="discarded">Discarded (Sieve)</option>
-                                </select>
+                                <input type="hidden" id="messages-filter-status">
                                 </div>
                                 <div class="ui-filters-actions">
                                     <button onclick="applyMessagesFilters()" class="ui-btn ui-btn-primary ui-btn-sm">Apply</button>
                                     <button onclick="clearMessagesFilters()" class="ui-btn ui-btn-sm">Clear</button>
                                 </div>
                             </div>
-                            <!-- Where the facets are hidden (below 1280px): outcome, direction and time as buttons that open their choices -->
                             <div id="messages-pickers" class="ui-msg-pickers">
-                                <span class="ui-popover-host ui-msg-range-host ui-picker" id="messages-status-host" data-picker="messages-status">
+                                <span class="ui-popover-host ui-msg-range-host ui-picker" id="messages-status-host" data-picker="messages-status" data-noid-hide>
                                     <button type="button" id="messages-status-pick" class="ui-msg-range ui-picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="messages-status-panel"><span class="ui-picker-name">Outcome:</span> <span id="messages-status-value">All</span></button>
-                                    <span id="messages-status-panel" class="ui-popover ui-msg-time-panel ui-picker-panel hidden" role="listbox" aria-label="Outcome">
+                                    <span id="messages-status-panel" class="ui-popover ui-msg-time-panel ui-picker-panel hidden" role="listbox" aria-multiselectable="true" aria-label="Outcome">
                                         <span class="ui-label" aria-hidden="true">Outcome</span>
                                         <span id="messages-status-options" class="ui-fct-list"></span>
                                     </span>
                                 </span>
-                                <span class="ui-popover-host ui-msg-range-host ui-picker" id="messages-direction-host" data-picker="messages-direction">
+                                <span class="ui-popover-host ui-msg-range-host ui-picker" id="messages-direction-host" data-picker="messages-direction" data-noid-hide>
                                     <button type="button" id="messages-direction-pick" class="ui-msg-range ui-picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="messages-direction-panel"><span class="ui-picker-name">Direction:</span> <span id="messages-direction-value">Any</span></button>
                                     <span id="messages-direction-panel" class="ui-popover ui-msg-time-panel ui-picker-panel hidden" role="listbox" aria-label="Direction">
                                         <span class="ui-label" aria-hidden="true">Direction</span>
                                         <span id="messages-direction-options" class="ui-fct-list"></span>
                                     </span>
                                 </span>
-                                <!-- Time: the same presets as the facets, and a custom range -->
                                 <span class="ui-popover-host ui-msg-range-host ui-picker" id="messages-time-host" data-picker="messages-time" data-on-open="messagesTimePanelOpened">
                                     <button type="button" id="messages-time-pick" class="ui-msg-range ui-picker-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="messages-time-panel"><span class="ui-picker-name">Time:</span> <span id="messages-date-range-label">All Time</span></button>
                                     <span id="messages-time-panel" class="ui-popover ui-msg-time-panel ui-picker-panel hidden" role="dialog" aria-label="Time">
@@ -763,15 +706,15 @@
                                     </span>
                                 </span>
                             </div>
-                            <p class="ui-msg-summary"><span id="messages-count"></span>
-                                <button type="button" id="messages-clear-filters" class="ui-link-row ui-msg-clear hidden" onclick="clearMessagesFilters()">Clear filters</button></p>
+                            <p class="ui-msg-summary"><span id="messages-count"></span><span id="messages-exact"></span>
+                                <button type="button" id="messages-clear-filters" class="ui-link-row ui-msg-clear hidden" onclick="clearMessagesFilters()">Clear filters</button>
+                                <button type="button" id="messages-noid" class="ui-link-row ui-msg-clear hidden" onclick="showMessagesWithoutId(!messagesNoId)"></button></p>
                         </div>
                         <div id="messages-logs" class="ui-msg-items">
                             <div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>
                         </div>
                     </section>
 
-                    <!-- Reading pane: message-details.js docks #message-modal here on wide screens -->
                     <div id="messages-reader" class="ui-reader">
                         <p class="ui-reader-empty">Select a message to see what happened to it.</p>
                     </div>
@@ -787,7 +730,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                                 </svg>
                             </button></h1>
-                        <p class="ui-muted">Who tries to get in, what stops them, and what is waiting for you</p>
+                        <p class="ui-muted">Review login attempts and manage protection rules.</p>
                     </div>
                 </div>
                 <div class="ui-tabs ui-page-tabs ui-se-tabs" role="tablist" aria-label="Security sections">
@@ -806,30 +749,29 @@
                 </div>
 
                 <div id="security-tab-events" class="ui-scroll ui-st-panel hidden" role="tabpanel">
-                <!-- Filters -->
                 <section class="ui-panel ui-filters ui-fbar">
                     <div class="ui-fbar-pickers">
                         <select id="netfilter-filter-action" class="ui-select" aria-label="Action" data-picker-label="Action" onchange="applyNetfilterFilters()">
-                            <option value="" data-short="All">All Actions</option>
+                            <option value="" data-short="All">All actions</option>
                             <option value="ban">BAN</option>
                             <option value="unban">UNBAN</option>
                             <option value="warning">Warning</option>
                             <option value="info">Info</option>
                         </select>
                         <select id="netfilter-filter-country" class="ui-select" aria-label="Country" data-picker-label="Country" data-picker-search="Search countries" onchange="applyNetfilterFilters()">
-                            <option value="" data-short="All">All Countries</option>
+                            <option value="" data-short="All">All countries</option>
                         </select>
                         <button type="button" class="ui-icon-btn ui-msg-filter-btn ui-filters-toggle" aria-expanded="false" aria-controls="netfilter-more" aria-label="Filters" title="Filters" onclick="uiToggleFilters(this)"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg><span class="ui-msg-filter-n hidden"></span></button>
                     </div>
                     <div id="netfilter-more" class="ui-fbar-more">
-                        <input type="text" id="netfilter-filter-ip" class="ui-input" placeholder="IP Address" aria-label="IP Address" onkeypress="if(event.key==='Enter') applyNetfilterFilters()">
+                        <input type="text" id="netfilter-filter-ip" class="ui-input" placeholder="IP address" aria-label="IP address" onkeypress="if(event.key==='Enter') applyNetfilterFilters()">
                         <input type="text" id="netfilter-filter-username" class="ui-input" placeholder="Username" aria-label="Username" onkeypress="if(event.key==='Enter') applyNetfilterFilters()">
                         <button onclick="applyNetfilterFilters()" class="ui-btn ui-btn-primary">Apply</button>
                     </div>
                 </section>
-                <p class="ui-list-summary"><span id="security-count" class="ui-count"></span><button type="button" class="ui-clear-filters hidden" onclick="clearNetfilterFilters()">Clear filters</button></p>
+                <p class="ui-list-summary"><span id="security-count" class="ui-count"></span><span id="netfilter-exact"></span><button type="button" class="ui-clear-filters hidden" onclick="clearNetfilterFilters()">Clear filters</button></p>
                 <section class="ui-panel">
-                    <div class="ui-panel-head">Security Events
+                    <div class="ui-panel-head">Security events
                         <button onclick="exportCSV('netfilter')" class="ui-btn ui-btn-sm ui-head-actions">Export CSV</button>
                     </div>
                     <div id="netfilter-logs"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div>
@@ -841,24 +783,20 @@
                 </div>
 
                 <div id="security-tab-settings" class="ui-scroll ui-st-panel hidden" role="tabpanel">
-                    <p class="ui-muted ui-sec-intro">The same protections as on the Overview. Each says what it does now; open one to change it. The allowlist, internal networks and the mailcow server are never caught.</p>
+                    <p class="ui-muted ui-sec-intro">Configure each protection rule and choose whether it watches or bans.</p>
                     <div id="security-cards" class="ui-sec-cards"></div>
                     <section class="ui-panel ui-sec-alerts">
-                        <span><b>Email alerts</b> <span class="ui-muted">The rules' emails, and a mailbox stopped for outgoing spam, go to the destinations that receive the Security topic.</span></span>
-                        <button type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'notifications' })">Notifications</button>
+                        <span><b>Alert delivery</b> <span class="ui-muted">Security notifications go to Admin email and destinations that receive Security alerts.</span></span>
+                        <button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'notifications' })">Notifications</button>
                     </section>
                     <div class="ui-savebar hidden" id="security-savebar" role="region" aria-label="Unsaved changes">
                         <span class="ui-savebar-count" aria-live="polite"></span>
-                        <button type="button" class="ui-btn ui-savebar-discard" onclick="discardSecuritySettings()">Discard</button>
-                        <button type="button" class="ui-btn ui-savebar-save" onclick="saveSecuritySettings()">Save changes</button>
+                        <button type="button" class="ui-btn ui-savebar-discard" onclick="discardSecuritySettings()" data-acts="security">Discard</button>
+                        <button type="button" class="ui-btn ui-savebar-save" onclick="saveSecuritySettings()" data-acts="security">Save changes</button>
                     </div>
                 </div>
             </div>
 
-            <!-- Queue Tab -->
-            <!-- Outbound: the mail waiting to leave (Queue, feature queue) and the
-                 recipients it is no longer sent to (Suppressions, feature suppressions).
-                 A tab whose feature is off is hidden; the page goes when both are off. -->
             <div id="content-outbound" class="tab-content hidden ui-page">
                 <div class="ui-page-head">
                     <div>
@@ -880,15 +818,9 @@
                     <section class="ui-panel ui-filters ui-fbar">
                         <div class="ui-fbar-row">
                             <label class="ui-search"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                <input type="text" id="queue-filter-search" placeholder="Search sender/recipient..." aria-label="Search sender or recipient"
+                                <input type="text" id="queue-filter-search" placeholder="Search sender, recipient or queue ID..." aria-label="Search queued messages"
                                     onkeypress="if(event.key==='Enter') applyQueueFilters()">
                             </label>
-                            <button type="button" class="ui-icon-btn ui-msg-filter-btn ui-filters-toggle" aria-expanded="false" aria-controls="queue-more" aria-label="Filters" title="Filters" onclick="uiToggleFilters(this)"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg><span class="ui-msg-filter-n hidden"></span></button>
-                        </div>
-                        <div id="queue-more" class="ui-fbar-more">
-                            <input type="text" id="queue-filter-queue-id" class="ui-input" placeholder="Queue ID" aria-label="Queue ID"
-                                onkeypress="if(event.key==='Enter') applyQueueFilters()">
-                            <button onclick="applyQueueFilters()" class="ui-btn ui-btn-primary">Apply</button>
                         </div>
                     </section>
                     <p class="ui-list-summary"><span id="queue-count" class="ui-count"></span><button type="button" class="ui-clear-filters hidden" onclick="clearQueueFilters()">Clear filters</button></p>
@@ -896,8 +828,7 @@
                     </div>
                 </section>
 
-                <div id="outbound-tab-suppressions" class="ui-sec-block ui-scroll hidden" role="tabpanel">
-                    <!-- Sync with Rspamd off: the app keeps no list, and only this note shows -->
+                <div id="outbound-tab-suppressions" class="ui-sec-block ui-scroll hidden ui-no-act-outbound" role="tabpanel">
                     <div id="suppression-off-note" class="hidden"></div>
                     <div id="suppression-stats" class="ui-kpis"></div>
 
@@ -909,18 +840,16 @@
                                     onkeypress="if(event.key==='Enter') loadSuppressions(1)">
                             </label>
                             <span class="ui-toolbar-gap"></span>
-                            <button onclick="showAddSuppressionModal()" class="ui-btn ui-btn-primary">Add Suppression</button>
+                            <button onclick="showAddSuppressionModal()" class="ui-btn ui-btn-primary" data-acts="outbound">Add Suppression</button>
                             <div class="ui-more-wrap">
-                                <!-- A popover menu like the row menus (uiMenu): a choice closes it -->
                                 <button id="suppression-more-btn" type="button" onclick="toggleSuppressionMoreMenu()" class="ui-btn" title="More" aria-label="More"
                                     aria-haspopup="menu" aria-controls="suppression-more-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
                                 <div id="suppression-more-menu" popover class="ui-menu" role="menu" onclick="if (event.target.closest('button')) this.hidePopover()">
                                     <button type="button" role="menuitem" onclick="exportSuppressions()">Export CSV</button>
-                                    <!-- The map the list is written to; gone while the Rspamd page is off -->
                                     <button type="button" role="menuitem" id="suppression-open-map" onclick="openRspamdMap('global_rcpt_blacklist.map')">Open in Rspamd</button>
-                                    <button type="button" role="menuitem" onclick="document.getElementById('suppression-import-file').click()">Import CSV</button>
+                                    <button type="button" role="menuitem" onclick="document.getElementById('suppression-import-file').click()" data-acts="outbound">Import CSV</button>
                                 </div>
-                                <input type="file" id="suppression-import-file" accept=".csv" class="hidden" onchange="importSuppressions(event)" aria-label="CSV file to import">
+                                <input type="file" id="suppression-import-file" accept=".csv" class="hidden" onchange="importSuppressions(event)" aria-label="CSV file to import" data-acts="outbound">
                             </div>
                         </div>
                         <div class="ui-fbar-pickers">
@@ -953,7 +882,6 @@
                 </div>
             </div>
 
-            <!-- Quarantine Tab -->
             <div id="content-quarantine" class="tab-content hidden ui-page">
                 <div class="ui-page-head">
                     <div>
@@ -965,7 +893,6 @@
                         <p class="ui-muted" id="quarantine-summary">Messages held by the spam filter, and the rules that handle them</p>
                     </div>
                 </div>
-                <!-- Both tabs always show; without the read-write key Auto-Rules shows a locked notice -->
                 <div id="quarantine-tabs" class="ui-tabs ui-page-tabs" role="tablist" aria-label="Quarantine sections">
                     <button type="button" class="modal-tab active" role="tab" aria-selected="true" id="quarantine-tab-btn-messages" onclick="quarantineShowTab('messages')">Messages</button>
                     <button type="button" class="modal-tab" role="tab" aria-selected="false" id="quarantine-tab-btn-rules" onclick="quarantineShowTab('rules')">Auto-Rules <span id="quarantine-tab-n-rules" class="ui-tab-n hidden"></span></button>
@@ -974,12 +901,23 @@
                 <section class="ui-sec-block">
                     <div class="ui-list-head"><h2 class="ui-h2">Quarantined Messages</h2></div>
                     <div class="ui-panel ui-table-card">
-                    <p class="ui-list-summary" id="quarantine-list-summary"><span id="quarantine-count" class="ui-count"></span></p>
+                    <section class="ui-panel ui-filters ui-fbar">
+                        <div class="ui-fbar-row">
+                            <label class="ui-search"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                <input type="text" id="quarantine-filter-search" oninput="applyQuarantineFilters()" placeholder="Search sender, recipient, subject or ID..." aria-label="Search quarantined messages">
+                            </label>
+                            <span id="quarantine-domain-pick" class="ui-fbar-pick hidden">
+                                <select id="quarantine-filter-domain" onchange="applyQuarantineFilters()" class="ui-select" aria-label="Domain" data-picker-label="Domain">
+                                    <option value="" data-short="All">All Domains</option>
+                                </select>
+                            </span>
+                        </div>
+                    </section>
+                    <p class="ui-list-summary" id="quarantine-list-summary"><span id="quarantine-count" class="ui-count"></span><button type="button" class="ui-clear-filters hidden" onclick="clearQuarantineFilters()">Clear filters</button></p>
                     <div id="quarantine-logs"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div>
                     </div>
                 </section>
                 </div>
-                <!-- Auto-Rules tab (locked notice without the read-write key, showQuarantineRulesAccess) -->
                 <div class="ui-scroll hidden" id="quarantine-tab-rules" role="tabpanel">
                 <div id="quarantine-rules-locked" class="ui-list-note hidden"></div>
                 <section id="quarantine-rules-section" class="ui-panel hidden">
@@ -988,14 +926,14 @@
                         </div>
                     <div class="ui-collapse-body ui-rules-body">
                         <div class="ui-toolbar">
-                                <button onclick="showAddQuarantineRuleModal()"
+                                <button onclick="showAddQuarantineRuleModal()" data-acts="quarantine"
                                     class="ui-btn ui-btn-sm ui-btn-primary">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
                                     </svg>
                                     Add Rule
                                 </button>
-                                <button onclick="testQuarantineRules()"
+                                <button onclick="testQuarantineRulesOnce(this)"
                                     class="ui-btn ui-btn-sm">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
@@ -1023,7 +961,6 @@
                 </div>
             </div>
 
-            <!-- Rspamd: the maps that allow or block mail, incoming and outgoing (spam_filter.js) -->
             <div id="content-rspamd" class="tab-content hidden ui-page">
                 <div class="ui-page-head">
                     <div>
@@ -1042,7 +979,6 @@
                 </div>
             </div>
 
-            <!-- Status Tab -->
             <div id="content-status" class="tab-content hidden ui-page">
                 <div class="ui-page-head">
                     <div>
@@ -1056,7 +992,6 @@
                     
                 </div>
 
-                <!-- Only what needs a decision, with the action next to it -->
                 <section class="ui-panel" id="status-attention-panel">
                     <div class="ui-panel-head">Needs attention <span id="status-attention-count" class="ui-count"></span></div>
                     <div id="status-attention"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div>
@@ -1071,7 +1006,7 @@
                 <div id="status-tab-server" class="ui-scroll ui-st-panel" role="tabpanel">
                     <div class="ui-srv-cards">
                         <section class="ui-srv-card"><h3>Mail storage</h3><div id="status-storage"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div></section>
-                        <section class="ui-srv-card"><h3>mailcow</h3><div id="status-system"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div></section>
+                        <section class="ui-srv-card"><h3 translate="no">mailcow</h3><div id="status-system"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div></section>
                         <section class="ui-srv-card"><h3>Message linking</h3><div id="status-correlation"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div></section>
                     </div>
                     <div class="ui-list-head"><h2 class="ui-h2">Containers</h2> <span id="status-containers-summary" class="ui-count"></span>
@@ -1098,7 +1033,7 @@
                                     </svg>
                                 </button>
                             <span id="status-blacklist-summary" class="ui-count"></span>
-                            <button onclick="checkBlacklists(true)" id="blacklist-check-btn" class="ui-btn ui-btn-sm ui-head-actions"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>Check all now</button>
+                            <button onclick="checkBlacklists(true)" id="blacklist-check-btn" class="ui-btn ui-btn-sm ui-head-actions" data-acts="status"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>Check all now</button>
                         </div>
                         <div id="status-blacklist"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div>
                     </section>
@@ -1116,7 +1051,6 @@
 
             </div>
 
-            <!-- Domains Tab -->
             <div id="content-domains" class="tab-content hidden ui-page">
                 <div class="ui-page-head">
                     <div>
@@ -1130,7 +1064,7 @@
                         <p class="ui-muted" id="domains-summary">Domains and their DNS records</p>
                     </div>
                     <div id="dns-check-info" class="ui-head-tools">
-                        <button type="button" id="check-all-dns-btn" onclick="checkAllDomainsDNS()" class="ui-btn ui-btn-primary ui-head-primary">
+                        <button type="button" id="check-all-dns-btn" onclick="checkAllDomainsDNS()" class="ui-btn ui-btn-primary ui-head-primary" data-acts="domains">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                             Check Now
                         </button>
@@ -1140,7 +1074,6 @@
                 <div id="domains-content" class="hidden ui-sec-block ui-scroll"></div>
             </div>
 
-            <!-- DMARC Tab -->
             <div id="content-dmarc" class="tab-content hidden ui-page">
                 <div class="ui-page-head">
                     <div>
@@ -1155,15 +1088,15 @@
                     </div>
                     <div id="dmarc-header-actions" class="ui-head-tools">
                         <button type="button" id="dmarc-manage-btn" class="hidden ui-btn" onclick="showReportsManagementModal()">Manage Reports</button>
-                        <label id="dmarc-upload-btn" class="hidden ui-btn ui-head-icon" tabindex="0" role="button" aria-label="Upload Report" title="Upload Report"
+                        <label id="dmarc-upload-btn" class="hidden ui-btn ui-head-icon" tabindex="0" role="button" aria-label="Upload Report" title="Upload Report" data-acts="dmarc"
                             onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); document.getElementById('dmarc-file-input').click(); }">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
                             <span class="ui-head-icon-text">Upload Report</span>
                             <input type="file" id="dmarc-file-input" class="hidden" accept=".xml,.gz,.zip,.json"
-                                onchange="uploadDmarcReport(event)">
+                                onchange="uploadDmarcReport(event)" data-acts="dmarc">
                         </label>
                         <div id="dmarc-sync-container" class="hidden ui-dmarc-sync">
-                            <button type="button" id="dmarc-sync-btn" onclick="triggerDmarcSync()" class="ui-btn ui-btn-primary ui-head-primary">
+                            <button type="button" id="dmarc-sync-btn" onclick="triggerDmarcSync()" class="ui-btn ui-btn-primary ui-head-primary" data-acts="dmarc">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                                 <span id="dmarc-sync-btn-text">Fetch reports</span>
                             </button>
@@ -1172,14 +1105,11 @@
                     </div>
                 </div>
 
-                <!-- Breadcrumb on a phone; with the top bar the crumbs are up there -->
                 <nav id="dmarc-breadcrumb" class="ui-crumbs ui-crumbs-local hidden" aria-label="Breadcrumb"></nav>
 
-                <!-- The open screen: all domains, a domain, a sender, a day of reports (dmarc.js) -->
                 <div id="dmarc-view" class="ui-scroll ui-dm"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div>
             </div>
 
-            <!-- Mailbox Stats Tab -->
             <div id="content-mailbox-stats" class="tab-content hidden ui-page">
                 <div class="ui-page-head">
                     <div>
@@ -1195,19 +1125,17 @@
                     </div>
                 </div>
 
-                <!-- View switcher: Statistics | Rate Limits -->
                 <div id="mailbox-stats-views" class="ui-tabs ui-page-tabs" role="tablist">
                     <button onclick="mailboxStatsSwitchView('statistics')" id="mailbox-stats-view-statistics" class="modal-tab active" role="tab" aria-selected="true">Statistics</button>
                     <button onclick="mailboxStatsSwitchView('rate-limits')" id="mailbox-stats-view-rate-limits" class="modal-tab" role="tab" aria-selected="false">Rate Limits</button>
                 </div>
 
-                <!-- Statistics view -->
                 <div id="mailbox-stats-statistics-view" class="ui-sec-block ui-scroll">
                     <div id="mailbox-stats-summary" class="ui-kpis">
                         <div class="ui-kpi"><b id="mailbox-stats-sent">-</b>Messages Sent<small id="mailbox-stats-date-label-sent" class="ui-kpi-note">Last 30 days</small></div>
                         <div class="ui-kpi"><b id="mailbox-stats-received">-</b>Messages Received<small id="mailbox-stats-date-label-recv" class="ui-kpi-note">Last 30 days</small></div>
-                        <div class="ui-kpi"><b id="mailbox-stats-failed">-</b>Failed<small id="mailbox-stats-date-label-failed" class="ui-kpi-note">Last 30 days</small></div>
-                        <div class="ui-kpi"><b id="mailbox-stats-failure-rate">-</b>Failure Rate<small id="mailbox-stats-date-label-rate" class="ui-kpi-note">Last 30 days</small></div>
+                        <div class="ui-kpi" data-limited-hide><b id="mailbox-stats-failed">-</b>Failed<small id="mailbox-stats-date-label-failed" class="ui-kpi-note">Last 30 days</small></div>
+                        <div class="ui-kpi" data-limited-hide><b id="mailbox-stats-failure-rate">-</b>Failure Rate<small id="mailbox-stats-date-label-rate" class="ui-kpi-note">Last 30 days</small></div>
                     </div>
 
                     <div class="ui-panel ui-table-card">
@@ -1236,7 +1164,6 @@
                                 </div>
                                 <button type="button" onclick="applyCustomDateRange()" class="ui-btn ui-btn-primary">Apply Custom Range</button>
                                 </span>
-                                <!-- Hidden input for compatibility with existing code -->
                                 <input type="hidden" id="mailbox-stats-date-range" value="30days" data-filter-default="30days">
                                 <input type="hidden" id="mailbox-stats-start-date" value="">
                                 <input type="hidden" id="mailbox-stats-end-date" value="">
@@ -1244,7 +1171,6 @@
                             <select id="mailbox-stats-domain-filter" onchange="applyMailboxStatsFilters()" class="ui-select" aria-label="Domain" data-picker-label="Domain">
                                 <option value="" data-short="All">All Domains</option>
                             </select>
-                            <!-- The list's order (field-direction), set by its headers and its Sort button -->
                             <input type="hidden" id="mailbox-stats-sort" value="sent_total-desc">
                         </div>
                         <div id="mailbox-stats-more" class="ui-fbar-more">
@@ -1261,12 +1187,10 @@
                     </div>
                     </div>
                 </div>
-                <!-- Rate Limits view -->
                 <div id="mailbox-stats-rate-limits-view" class="hidden ui-scroll">
                     <div id="rate-limits-loading" class="ui-loading" role="status"><div class="loading"></div><p>Loading rate limits...</p></div>
                     <div id="rate-limits-content" class="hidden">
                         <div class="ui-sec-block">
-                            <!-- All three cards are rendered by rate-limits.js -->
                             <div id="rate-limits-activity-card"></div>
                             <div id="rate-limits-senders-card"></div>
                             <div id="rate-limits-config-card"></div>
@@ -1275,7 +1199,6 @@
                 </div>
             </div>
 
-            <!-- Logs Tab -->
             <div id="content-devices" class="tab-content hidden ui-page">
                 <div class="ui-page-head">
                     <div>
@@ -1328,7 +1251,6 @@
                     </div>
                 </div>
                 <div class="ui-logs ui-scroll">
-                    <!-- Service Sidebar -->
                     <aside class="ui-panel ui-logs-side" id="logs-side">
                         <button type="button" class="ui-logs-side-toggle" id="logs-side-toggle" aria-expanded="false" aria-controls="logs-service-list" onclick="toggleLogServices()">
                             <span>Service</span><b id="logs-side-current">-</b><small id="logs-side-count"></small>
@@ -1339,7 +1261,6 @@
                         </div>
                     </aside>
 
-                    <!-- Log Viewer Main Area -->
                     <section class="ui-logs-main">
                         <div class="ui-logs-bar">
                             <div class="ui-logs-row">
@@ -1357,12 +1278,12 @@
                                     <svg id="logs-sort-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"></path></svg> <span id="logs-sort-text">Newest last</span>
                                 </button>
                                 <select id="logs-fontsize" onchange="setLogFontSize(this.value)" class="ui-select ui-select-auto ui-logs-font" aria-label="Font size">
-                                    <option value="10">10px</option>
-                                    <option value="11">11px</option>
-                                    <option value="12" selected>12px</option>
-                                    <option value="13">13px</option>
-                                    <option value="14">14px</option>
-                                    <option value="16">16px</option>
+                                    <option value="10" translate="no">10px</option>
+                                    <option value="11" translate="no">11px</option>
+                                    <option value="12" selected translate="no">12px</option>
+                                    <option value="13" translate="no">13px</option>
+                                    <option value="14" translate="no">14px</option>
+                                    <option value="16" translate="no">16px</option>
                                 </select>
                                 <button onclick="toggleWordWrap()" id="logs-wrap-btn" class="ui-btn ui-btn-sm ui-log-toggle" aria-pressed="true" title="Toggle word wrap">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10a4 4 0 010 8H9m0 0l3-3m-3 3l3 3"></path></svg> Wrap
@@ -1379,7 +1300,6 @@
                                 </div>
                             </div>
 
-                            <!-- Date Range Row -->
                             <div class="ui-logs-row ui-logs-range">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                 <span class="ui-muted">Range:</span>
@@ -1399,7 +1319,6 @@
                                 </div>
                             </div>
 
-                            <!-- Smart Filters (Postfix only) -->
                             <div id="logs-smart-filters" class="ui-logs-row ui-logs-quick hidden">
                                 <div class="ui-logs-quick-head">
                                     <span class="ui-muted">Quick Filters:</span>
@@ -1409,7 +1328,6 @@
                             </div>
                         </div>
 
-                        <!-- Terminal Log Output -->
                         <div id="logs-terminal" class="ui-logs-terminal">
                             <div id="logs-output" data-line-select=".log-line" style="font-size: 12px; word-wrap: break-word; white-space: pre-wrap;">
                                 <span class="text-gray-500">Connecting to log stream...</span>
@@ -1422,7 +1340,6 @@
                             </div>
                         </div>
 
-                        <!-- Status Bar -->
                         <div class="ui-logs-status" id="logs-status-bar">
                             <span class="ui-logs-conn">
                                 <span id="logs-ws-indicator" class="ui-mdot"></span>
@@ -1431,14 +1348,12 @@
                             <span id="logs-entry-count">0 entries</span>
                             <span class="ui-toolbar-gap"></span>
                             <span id="logs-last-update">Not updated yet</span>
-                            <b id="logs-active-service">postfix</b>
+                            <b id="logs-active-service" translate="no">postfix</b>
                         </div>
                     </section>
                 </div>
             </div>
 
-            <!-- Settings Tab -->
-            <!-- About: the health of what this app connects to, its version and configuration -->
             <div id="content-about" class="tab-content hidden ui-page">
                 <div class="ui-page-head">
                     <div>
@@ -1465,29 +1380,25 @@
                     </div>
                 </div>
 
-                <!-- Loading State -->
                 <div id="settings-loading" class="ui-loading" role="status"><div class="loading"></div><p>Loading settings...</p></div>
 
-                <!-- Content -->
-                <div id="settings-content" class="hidden ui-settings ui-scroll"></div>
+                <div id="settings-content" class="hidden ui-settings ui-scroll" data-keep-scroll></div>
             </div>
+
+            <div id="content-no-access" class="tab-content hidden ui-page"></div>
         </div>
 
-        <!-- Message details: a dialog over any page, or docked as the reading
-             pane of the Messages page on wide screens (message-details.js) -->
         <div id="message-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-label="Message Details">
             <div class="ui-dialog">
                 <div class="ui-dialog-head">
                     <h3>Message Details</h3>
-                    <button onclick="closeMessageModal()" class="ui-icon-btn" title="Close" aria-label="Close">
+                    <button onclick="closeMessageModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close">
                         <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
                     </button>
                 </div>
 
-                <!-- One scroll for the header, the tabs and the open tab: the tabs stay
-                     pinned, and no number of recipients can push the logs out of reach -->
                 <div id="message-modal-body" class="ui-dialog-body ui-md-body">
                     <div id="message-modal-header" class="ui-md-header"></div>
 
@@ -1505,12 +1416,29 @@
             </div>
         </div>
 
-        <!-- Changelog Modal -->
+        <div id="entity-card" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="entity-card-title">
+            <div class="ui-dialog">
+                <div class="ui-dialog-head">
+                    <h3 id="entity-card-title">Details</h3>
+                    <button type="button" onclick="closeEntityCard()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div id="entity-card-body" class="ui-dialog-body ui-md-body">
+                    <div id="entity-card-header" class="ui-md-header"></div>
+                    <div id="entity-card-tabs" class="ui-tabs" role="tablist" aria-label="Card sections"></div>
+                    <div id="entity-card-content" class="ui-md-content"></div>
+                </div>
+            </div>
+        </div>
+
         <div id="changelog-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-label="Changelog">
             <div class="ui-dialog ui-dialog-fit">
                 <div class="ui-dialog-head">
                     <h3>Changelog</h3>
-                    <button onclick="closeChangelogModal()" class="ui-icon-btn" title="Close" aria-label="Close">
+                    <button onclick="closeChangelogModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close">
                         <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
@@ -1519,19 +1447,15 @@
                 </div>
             </div>
         </div>
-
-        <!-- Footer -->
         </div>
-    </div> <!-- Close app-content div -->
+    </div>
 
-    <!-- Container log dialog: in the body, so no sidebar stacking context can put page content above it.
-         The shared dialog frame (a sheet on a phone); inside, the log keeps its terminal look -->
     <div id="container-logs-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="container-logs-title"
         onclick="if (uiBackdropClick(event)) closeContainerLogsModal()">
         <div class="ui-dialog ui-log-dialog">
             <div class="ui-dialog-head">
-                <h3 id="container-logs-title" class="ui-log-dialog-title"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>container.log</h3>
-                <button type="button" onclick="closeContainerLogsModal()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                <h3 id="container-logs-title" class="ui-log-dialog-title" translate="no"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>container.log</h3>
+                <button type="button" onclick="closeContainerLogsModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
             <div class="ui-dialog-body ui-log-term">
                 <pre id="container-logs-content" data-line-select=".ui-log-line"></pre>
@@ -1539,36 +1463,12 @@
         </div>
     </div>
 
-    <!-- JavaScript -->
-    <script src="/static/utils.js?v=29"></script>
-    <script src="/static/router.js?v=12"></script>
-    <script src="/static/app.js?v=88"></script>
-    <script src="/static/alert-activity.js?v=5"></script>
-    <script src="/static/export.js?v=2"></script>
-    <script src="/static/message-details.js?v=20"></script>
-    <script src="/static/dmarc.js?v=23"></script>
-    <script src="/static/logs-viewer.js?v=6"></script>
-    <script src="/static/settings.js?v=51"></script>
-    <script src="/static/about.js?v=4"></script>
-    <script src="/static/domains.js?v=11"></script>
-    <script src="/static/mailbox-stats.js?v=11"></script>
-    <script src="/static/devices.js?v=8"></script>
-    <script src="/static/rate-limits.js?v=30"></script>
-    <script src="/static/smtp-abuse.js?v=7"></script>
-    <script src="/static/protection.js?v=3"></script>
-    <script src="/static/security.js?v=12"></script>
-    <script src="/static/search.js?v=14"></script>
-    <script src="/static/notifications.js?v=10"></script>
-    <script src="/static/agents.js?v=2"></script>
-    <script src="/static/spam_filter.js?v=22"></script>
-
-    <!-- DMARC fetch history -->
     <div id="dmarc-sync-history-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-label="Fetch history">
         <div class="ui-dialog ui-dialog-fit">
             <div class="ui-dialog-head">
                 <h3>Fetch history</h3>
                 <span id="dmarc-sync-history-sort" class="ui-sort-host"></span>
-                <button onclick="closeDmarcSyncHistoryModal()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                <button onclick="closeDmarcSyncHistoryModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
             <div class="ui-dialog-body">
                 <div id="dmarc-sync-history-content"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading the fetch history...</p></div></div>
@@ -1576,18 +1476,15 @@
         </div>
     </div>
 
-    <!-- DMARC Reports Management Modal -->
-    <!-- A security alert's history: what was sent or tried before and around it (alert-activity.js) -->
     <div id="alert-activity-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="alert-activity-title" onclick="if (uiBackdropClick(event)) closeAlertActivity()">
         <div class="ui-dialog ui-dialog-fit ui-aa-dialog">
             <div class="ui-dialog-head">
                 <h3 id="alert-activity-title">Activity</h3>
-                <button onclick="closeAlertActivity()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                <button onclick="closeAlertActivity()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
             <div id="alert-activity-content" class="ui-dialog-body"></div>
-            <!-- The actions stay at the bottom of the window while its content scrolls -->
             <div class="ui-dialog-foot" id="alert-activity-foot">
-                <button type="button" id="alert-activity-dismiss" class="hidden ui-btn" title="Dismiss the alert">Dismiss</button>
+                <button type="button" id="alert-activity-dismiss" class="hidden ui-btn" title="Dismiss the alert" data-acts="security">Dismiss</button>
                 <span id="alert-activity-open" class="ui-aa-open"></span>
             </div>
         </div>
@@ -1597,7 +1494,7 @@
         <div class="ui-dialog ui-dialog-fit ui-aa-dialog">
             <div class="ui-dialog-head">
                 <h3 id="mailbox-activity-title">Activity</h3>
-                <button onclick="closeMailboxActivity()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                <button onclick="closeMailboxActivity()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
             <div id="mailbox-activity-content" class="ui-dialog-body"></div>
         </div>
@@ -1607,7 +1504,7 @@
         <div class="ui-dialog ui-dialog-fit">
             <div class="ui-dialog-head">
                 <h3>Manage Reports</h3> <span class="ui-muted">View and manage all DMARC and TLS reports</span>
-                <button onclick="closeReportsManagementModal()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                <button onclick="closeReportsManagementModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
             <div class="ui-dialog-body">
                 <div id="dmarc-reports-domains"></div>
@@ -1627,16 +1524,40 @@
             </div>
         </div>
     </div>
-    <!-- A DMARC or TLS-RPT record: what is in DNS, what it means, what to publish -->
     <div id="dmarc-record-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="dmarc-record-title" onclick="if (uiBackdropClick(event)) closeDmarcRecordModal()">
         <div class="ui-dialog ui-dialog-fit ui-dm-dialog">
             <div class="ui-dialog-head">
                 <h3 id="dmarc-record-title">Record</h3>
-                <button onclick="closeDmarcRecordModal()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                <button onclick="closeDmarcRecordModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
             <div id="dmarc-record-content" class="ui-dialog-body"></div>
         </div>
     </div>
+    <script src="/static/i18n.js?v="></script>
+    <script src="/static/session-guard.js?v="></script>
+    <script src="/static/utils.js?v="></script>
+    <script src="/static/router.js?v="></script>
+    <script src="/static/app.js?v="></script>
+    <script src="/static/alert-activity.js?v="></script>
+    <script src="/static/export.js?v="></script>
+    <script src="/static/message-details.js?v="></script>
+    <script src="/static/entity-card.js?v="></script>
+    <script src="/static/dmarc.js?v="></script>
+    <script src="/static/logs-viewer.js?v="></script>
+    <script src="/static/settings.js?v="></script>
+    <script src="/static/about.js?v="></script>
+    <script src="/static/domains.js?v="></script>
+    <script src="/static/mailbox-stats.js?v="></script>
+    <script src="/static/devices.js?v="></script>
+    <script src="/static/rate-limits.js?v="></script>
+    <script src="/static/smtp-abuse.js?v="></script>
+    <script src="/static/protection.js?v="></script>
+    <script src="/static/security.js?v="></script>
+    <script src="/static/search.js?v="></script>
+    <script src="/static/notifications.js?v="></script>
+    <script src="/static/agents.js?v="></script>
+    <script src="/static/users.js?v="></script>
+    <script src="/static/spam_filter.js?v="></script>
 </body>
 
 </html>
