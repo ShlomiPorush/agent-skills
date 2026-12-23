@@ -7,7 +7,7 @@ The example is [n8n-ops](https://github.com/ShlomiPorush/n8n-ops) at `ffbce7a0` 
 ## Read n8n-ops with care
 
 - It has two designs in one app. Only **Compact** is the v3 style: the values on `:root` and `.dark` in `src/index.css`, and classes without a prefix or with `compact:`. **Regular**, its default, is another design: skip `html[data-design="regular"]`, every `regular:` class and `src/components/skin/`. A project with one design needs neither the variants nor `src/lib/design.ts`.
-- Its Compact look last followed v3 in October 2026. Where it differs from the principles file, the principles file is right. Behind today: a coloured bar on alert rows and action buttons in the bell, a spinner without the 300ms delay, a tablet rail without names, a page that is not raised and status text on tints at its own mix (75% and 85%).
+- Where its Compact look differs from the principles file, the principles file is right. Behind today: a coloured bar on alert rows and action buttons in the bell, a spinner without the 300ms delay, a tablet rail without names, a page that is not raised and status text on tints at its own mix (75% and 85%).
 - On purpose in that product, not part of the style: breadcrumbs in the top bar beside the title (v3 keeps them at the head of the page, NL-6), English only and left to right only, Title Case headings.
 
 ## Tokens
@@ -40,7 +40,7 @@ A portal moves only the DOM: React events still bubble to the component that ope
 
 ## Guards
 
-A unit test that reads the sources (`src/design.test.ts`) and fails on: a raw hex colour, a Tailwind palette colour (`bg-red-500`), a Tailwind text size (`text-sm`), an arbitrary font size, radius or shadow (`rounded-[7px]`), a date formatted outside the shared helpers (FW-9), and an asset from another server. Add the two v3 guards in the same way (`v3-code/README.md`): a layer built outside the shared builders (a Radix `Content` or a `createPortal` in any other file, with a list of exceptions and their reasons), and a route without a refresh or a listed reason. Accessibility scans of every page and end-to-end checks of the layout run in CI.
+A unit test that reads the sources (`src/design.test.ts`) and fails on: a raw hex colour, a Tailwind palette colour (`bg-red-500`), a Tailwind text size (`text-sm`), an arbitrary font size, radius or shadow (`rounded-[7px]`), and a date formatted outside the shared helpers (FW-9). Add the two v3 guards in the same way (`v3-code/README.md`): a layer built outside the shared builders (a Radix `Content` or a `createPortal` in any other file, with a list of exceptions and their reasons), and a route without a refresh or a listed reason. Accessibility scans of every page and end-to-end checks of the layout run in CI.
 
 ## Right to left
 
