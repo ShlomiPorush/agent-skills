@@ -8,7 +8,7 @@ The example is [n8n-ops](https://github.com/ShlomiPorush/n8n-ops) at `ffbce7a0` 
 
 - It has two designs in one app. Only **Compact** is the v3 style: the values on `:root` and `.dark` in `src/index.css`, and classes without a prefix or with `compact:`. **Regular**, its default, is another design: skip `html[data-design="regular"]`, every `regular:` class and `src/components/skin/`. A project with one design needs neither the variants nor `src/lib/design.ts`.
 - Its Compact look last followed v3 in October 2026. Where it differs from the principles file, the principles file is right. Behind today: a coloured bar on alert rows and action buttons in the bell, a spinner without the 300ms delay, a tablet rail without names, a page that is not raised and status text on tints at its own mix (75% and 85%).
-- On purpose in that product, not part of the style: the page title and breadcrumb in the top bar instead of a 28px title on the page, English only and left to right only, Title Case headings.
+- On purpose in that product, not part of the style: breadcrumbs in the top bar beside the title (v3 keeps them at the head of the page, NL-6), English only and left to right only, Title Case headings.
 
 ## Tokens
 
@@ -25,22 +25,22 @@ Keep the shadcn files as the project's own components and shape them once; pages
 
 | v3 | In React |
 |---|---|
-| `uiDialog` and the phone sheet (DS-1 to DS-4, DS-24) | One `DialogContent` with grip, X, scrolling body and foot. The sheet is the same component below 761px by CSS, with the drag, pull and growing height in one function on the panel element. Radix gives the focus trap, Escape and the return of focus. `src/components/ui/dialog.tsx` |
+| `uiDialog` and the phone sheet (DS-1 to DS-4, DS-24) | One `DialogContent` with grip, X, scrolling body and foot. The sheet is the same component below 761px by CSS, with the drag, pull and growing height in one function on the panel element. Radix gives the focus trap and Escape, and returns the focus to a `Dialog.Trigger`; a dialog opened from code has none, so return it in `onCloseAutoFocus` (AX-6). `src/components/ui/dialog.tsx` |
 | Back closes the top layer (DS-10) | One stack of open layers that adds and removes history entries, used by every layer through a hook. The entry is added a tick after opening, or Strict Mode's double mount leaves one behind; leaving to another page from a layer replaces the entry. `src/lib/overlay-history.ts` |
 | `showConfirmModal` (DS-12) | A provider with `useConfirm()` that returns a promise; a second question answers the first with no. `src/components/confirm.tsx` |
 | `showToast` (FB-2) | A small store and one `Toaster`, one toast at a time, that waits under the pointer and the focus. `src/lib/toast.ts` |
 | Save bar and unsaved changes (SV-1) | A provider in the shell; each form registers its count, save, discard and check, and the router's blocker asks once for all of them. `src/components/save-bar.tsx` |
-| `uiOnce` (FB-20) | A `BusyButton` that takes a promise. `src/components/kit.tsx` |
+| `uiOnce` (FB-20) | Two parts. A `BusyButton` that takes a promise shows the state (`src/components/kit.tsx`), but it guards only itself: a second button or Enter in the form still sends. Hold the action by its key as well, once for all its callers: `useIsMutating` with a `mutationKey` that names the object disables them, and the submit function returns when `queryClient.isMutating` finds that key running. |
 | Panel, alert row, KPI, empty, failed, locked, loading, copy, user text | One file of page parts. `src/components/kit.tsx` |
-| Page refresh (SV-10, SV-13) | The query client: refetch by interval or on a server event, never while hidden. Its structural sharing gives "draw only a change"; keep the old rows while a new filter loads, and tell a first failure from a failed refresh. `src/lib/live.ts`, `src/lib/load-state.ts` |
+| Page refresh (SV-10, SV-13) | The query client: refetch by interval or on a server event, never while hidden: an interval stops by itself, an event must invalidate with `refetchType: "none"` while the tab is hidden, for every topic (n8n-ops does so for one only), and the focus refetch catches up. Its structural sharing gives "draw only a change"; keep the old rows while a new filter loads, and tell a first failure from a failed refresh. `src/lib/live.ts`, `src/lib/load-state.ts` |
 | Page state in the address (NL-3) | Search parameters of the router are the state, not a copy in `useState`. |
 | Timings | One file of named constants, taken from the area files. `src/lib/behavior.ts` |
 
-Portals put layers outside the React root's tree: a toast must stay usable beside an open dialog, so a click on it does not count as a click outside the dialog and it is not made inert.
+A portal moves only the DOM: React events still bubble to the component that opened the layer, so a click in a dialog reaches the handler of the row that holds it. A toast must stay usable beside an open dialog: a click on it does not count as a click outside, and it is not made inert.
 
 ## Guards
 
-A unit test that reads the sources (`src/design.test.ts`) and fails on: a raw hex colour, a Tailwind palette colour (`bg-red-500`), a Tailwind text size (`text-sm`), an arbitrary font size, radius or shadow (`rounded-[7px]`), a date formatted outside the shared helpers (FW-9), and an asset from another server. Add the two v3 guards in the same way (`v3-code/README.md`): a Radix `Content` or a portal outside `src/components/ui/`, and a route without a refresh or a listed reason. Accessibility scans of every page and end-to-end checks of the layout run in CI.
+A unit test that reads the sources (`src/design.test.ts`) and fails on: a raw hex colour, a Tailwind palette colour (`bg-red-500`), a Tailwind text size (`text-sm`), an arbitrary font size, radius or shadow (`rounded-[7px]`), a date formatted outside the shared helpers (FW-9), and an asset from another server. Add the two v3 guards in the same way (`v3-code/README.md`): a layer built outside the shared builders (a Radix `Content` or a `createPortal` in any other file, with a list of exceptions and their reasons), and a route without a refresh or a listed reason. Accessibility scans of every page and end-to-end checks of the layout run in CI.
 
 ## Right to left
 

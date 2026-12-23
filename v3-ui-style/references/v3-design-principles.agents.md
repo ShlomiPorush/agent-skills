@@ -11,7 +11,7 @@ Two parts: this file (look, layout, components, copy, behavior principles, proce
 3. **Flat surfaces.** Inside the page, a panel is set apart by a tinted background, not by a border or shadow. The one framed surface is the page itself: beside the navigation it is a panel with a hairline on a quieter tone (NL-22). Shadows only on floating layers (popover, menu, toast, dialog).
 4. **Dense on purpose.** Body 14px, controls 34px high, 14px gap between blocks. Admin screens show a lot of data.
 5. **Strong type contrast.** Large heavy page title, small quiet body, large numbers for key figures.
-6. **Nothing disappears without an explanation.** A control that needs something missing (API key, permission, setting, disabled feature) is replaced by a locked area that says what is missing, why it matters, and links to where it is set.
+6. **Nothing disappears without an explanation.** A control that needs something that can be set (an API key, a password, a setting) is replaced by a locked area that says what is missing, why it matters, and links to where it is set. What the person may not use, and a feature that is switched off, is not offered at all; its address says why (FB-1, NL-11, FS-28).
 7. **Direction aware by default.** Logical CSS properties only. RTL must work without a separate stylesheet.
 
 ## Tokens
@@ -97,7 +97,7 @@ Define this scale as tokens and do not add sizes outside it.
 
 | Level | Size | Weight | Letter spacing | Use |
 | --- | --- | --- | --- | --- |
-| H1 | 28px | 800 | -0.035em | Page title, line-height 1.1 |
+| H1 | 28px | 800 | -0.035em | Page title, line-height 1.1; 20px and line-height 1.2 in the top bar |
 | Key figure | 22 to 26px | 750 | -0.02em | KPIs and stats |
 | Item title | 19px | 700 | -0.01em | Title in a detail view |
 | H2 | 16px | 650 (dialog and sheet titles 700) | -0.01em (dialog and sheet titles 0) | Dialog and section titles |
@@ -131,16 +131,16 @@ Depth has three levels only: none (page and panels), floating (`0 12px 32px rgb(
 
 | Width | Navigation | Counters | Content padding |
 | --- | --- | --- | --- |
-| above 1100px | 240px sidebar: brand (the product's logo and name; OT-14 says where it shows), status card, labelled groups, and at the foot the version line, the account button with its menu and the theme button (NL-21); it folds to a 72px icon rail and remembers it (NL-7) | Number in an amber or red tag (a dot in the folded rail) | 22px top, 28px sides |
-| 761 to 1100px | 80px rail, each page's name under its icon (NL-7) | 8px dot | 22px |
+| above 1100px | 60px top bar across the window: brand (the product's logo and name, OT-14), the page's title, search and the page's actions (NL-6). 240px sidebar: status card, labelled groups, and at the foot the version line, the account button with its menu and the theme button (NL-21); it folds to a 72px icon rail and remembers it (NL-7) | Number in an amber or red tag (a dot in the folded rail) | 22px top, 28px sides |
+| 761 to 1100px | The same top bar; 80px rail, each page's name under its icon (NL-7) | 8px dot | 22px |
 | up to 760px | 56px top bar with blur, the logo at its start and the theme button at its end, 64px bottom tab bar, every other page in a "More" bottom sheet with Sign out as its last action (NL-9) | Red pip; the Needs attention bell in the top bar | 16px top, 12px sides |
 
 - **The page is a raised panel (from 761px).** The window, the sidebar and the top bar share the quiet tone `--ui-page`; the page sits on them on `--ui-bg` with a `--ui-line` hairline on top and both sides, 12px top corners and an 8px gap at the end side, down to the window's bottom. Phones stay flat (NL-22).
 - Active nav item: full accent fill plus `aria-current="page"`, not a coloured line.
 - Nav counters appear only when there is something to act on; colour follows severity.
 - Phone: add `env(safe-area-inset-bottom)` to the tab bar and the bottom padding; sheets open above the tab bar. Controls keep their 28 to 34px size on touch; items of the More sheet and the tab bar are at least 44px high, and only controls under 24px grow (MO-5).
-- **Page structure:** H1 with a help button beside the title and a one line muted description under it, page actions aligned to the bottom on the opposite side; then tabs and filters; then a column of panels with `--ui-gap`. Two column dashboards use `minmax(0, 1.9fr) minmax(260px, 1fr)`.
-- **Narrow screens reorder by priority, not by DOM order.** Collapse columns (`display: contents`) and move "needs attention" first with `order`.
+- **Page structure:** from 761px the H1 (at 20px), its help button and the page actions sit in the top bar, and the page starts with breadcrumbs and a one line muted description (NL-6); on a phone they head the page itself, with the H1 at 28px (21px beside icon buttons; 24px and 18px up to 380px wide). Then tabs and filters; then a column of panels with `--ui-gap`. Two column dashboards use `minmax(0, 1.9fr) minmax(260px, 1fr)`.
+- **Narrow screens go by priority.** When columns collapse to one, "needs attention" comes first. Write the DOM in that order and place the wide columns with the grid, so what is seen, read and tabbed to keeps one order; v3's own `order` reorders do not (see Interaction rules).
 - **List, detail views:** three panes (filters 212px, list 300 to 380px, reading pane) from 1280px; below 1280px the filters become picker buttons above the list; below 1000px the reading pane goes away, the list stands alone and an item opens as a dialog (a sheet on phones). On wide screens open the first item automatically and mark the open row.
 - Phones: the page scrolls as one, tabs become sticky; secondary filters fold behind a "Filters" button (search, Apply and Clear stay); inputs use 16px font so iOS does not zoom; actions move under the text, aligned with the text column.
 
@@ -192,7 +192,7 @@ Build every page from a small component set. Add a new component only when no ex
 
 ## Motion, interaction, accessibility
 
-- Motion explains a state change and nothing else. Default 0.15s ease (chevrons, switches, grip, background colour); 0.12s for tooltips and flyouts; 0.2s ease for sheet and dialog movement (0.2s ease-out for the phone More sheet); 2s flash on a search target. Full inventory in AX-8. Animations are part of the design: they stay when the system asks for reduced motion (the owner turns animations off in the operating system and still wants them in the app), so add no reduced-motion override.
+- Motion explains a state change and nothing else. Default 0.15s ease (chevrons, switches, grip, background colour); 0.12s for tooltips and flyouts; 0.2s ease for sheet and dialog movement (0.2s ease-out for the phone More sheet); 2s flash on a search target. Full inventory in AX-8. Animations are part of the design: they stay when the system asks for reduced motion, so add no reduced-motion override.
 - Hover: 4 to 6% accent tint on clickable rows only. Gate every hover style behind `@media (hover: hover)` so tapped items do not stay grey (v3 gates all of them, Tailwind included); split a rule that also styles `:focus-visible`, and leave ungated a tooltip that is the only way to read a value, so a tap shows it. The copy icon appearing on hover is a hover cue on purpose; do not show it all the time.
 - State lives in ARIA, not only in classes: `aria-pressed`, `aria-current`, `aria-expanded`. Style by the attribute.
 - Every page, tab, open item and filter is reflected in the URL so it can be bookmarked, shared and reloaded. Old URLs redirect to the matching screen.
@@ -222,7 +222,7 @@ The look is half of the style; the other half is how things behave. These rules 
 
 ### Behavior principles
 
-1. **Locked, not hidden.** A control that cannot work stays and says what is missing and where to set it. (FB-1, FS-7, SV-5)
+1. **Locked, not hidden.** A control that waits for something that can be set stays and says what is missing and where to set it; one the person may not use is not offered. (FB-1, FS-7, SV-5)
 2. **Nothing is lost in a rebuild.** Every id, handler and gated state of the old screen is kept, verified with an inventory and a catalog check. (OT-7, FS-9, FS-11)
 3. **Never redraw what someone is working on.** Timers and background refreshes skip open windows, unsaved changes, focused fields and selected text in the part they would redraw, checked again when the answer arrives; when they do redraw, the focus, the row in view, checked rows and open rows stay; sheets keep their scroll; new lines and new mail never take away a text selection or the reader's place, they are offered at the edge instead. Prefer a narrow guard to one that blocks real updates. (SV-6, SV-13, DS-7, TB-10, TB-12, FS-16, MP-2, LD-2, LD-14, LD-15)
 4. **Back closes the thing on top, and no press is wasted.** Escape does the same on desktop. (DS-10, DS-8)
@@ -271,7 +271,7 @@ The behaviors that make the style feel like v3. Short form; the full rule with e
 
 Build all of these from the start; most were gaps in v3 once. v3 meets them now, except where an item says it is still open. The full rules are in the area files under the IDs given.
 
-- **Animations stay.** Do not turn them off under `prefers-reduced-motion`: the owner wants them even with the system setting on (AX-8).
+- **Animations stay.** Do not turn them off under `prefers-reduced-motion` (AX-8).
 - **Hover only with a pointer, everywhere.** Gate every hover style with `@media (hover: hover)`, including utility frameworks, so a tapped button, facet or tab does not stay shaded on touch; keep focus styles ungated and keep a value-only tooltip reachable by tap (MO-4).
 - **RTL without exceptions.** Use logical properties for every inset, padding, margin, radius, shadow and position computed in JS. An edge mark drawn with an inset shadow gets an RTL counterpart, a flyout opens toward the side its sidebar is on, and `[dir="auto"]` text aligns with the page (left, or right under RTL). Keep geometry physical where it is geometry: centring by `left: 50%` and `translateX(-50%)`, and charts, which read left to right in both directions (`direction: ltr` on the chart). Check that LTR does not move: compare the bounding box of every element before and after. v3 ships no RTL language; it was checked with `dir="rtl"` forced.
 - **Header sort reachable by keyboard and on phones.** Make sortable headers buttons that sort on Enter and Space; keep `aria-sort` on a real column header and say the order in words on a div list. Stacked phone tables hide the header row, so every such list gets one Sort button at every size, in one state with the headers; tables in help text do not sort (TB-1, TB-28).
@@ -354,7 +354,7 @@ Browser and platform traps that cost v3 a fix. Check new code against them.
 - [ ] No hex value, font size or spacing outside the tokens
 - [ ] Colour appears only as status, focus or direction; text on its own tint uses the `--ui-*-text` tokens
 - [ ] Loading, empty and error states exist for every area: a delayed spinner, Clear filters on a filtered empty list, the reason in plain words with Try again; a failed read never shows as 0
-- [ ] Every control that depends on a permission or setting is replaced by a locked area with an explanation and a link
+- [ ] A control that waits for a missing key or setting is a locked area with an explanation and a link; an action the person may not take, and a page that is switched off, is not offered (FB-1, NL-11)
 - [ ] Checked in light and dark, including native controls and charts
 - [ ] Checked at 1280px and up, in the rail range (up to 1100px) and on a phone (up to 760px)
 - [ ] Phone: actions under the text, secondary filters folded, 16px inputs, touch sizes as MO-5 says
