@@ -39,7 +39,7 @@ Record the answers word for word, with a UTC time, at the top of the tracker. Th
 
 ## 2. Prepare the run
 
-1. Give the run a fixed run id, such as `<task>-<yyyymmdd>-<n>`, and a run directory in the temporary location the user's instructions name, such as `T:\<task>\<run id>\`.
+1. Give the run a fixed run id, such as `<task>-<yyyymmdd>-<n>`, and a run directory in the temporary location the user's instructions name, such as `T:\tmp\<task>\<run id>\`.
 2. If the run directory already holds a tracker, this is a resume. Do not overwrite the brief or the tracker. Follow "Resume after an interruption" first.
 3. Look up your own ids: `environmentId` from `t3_environment_read`, and `currentThreadId`, the thread title and the thread's `group` from `t3_thread_list`. Never put a placeholder id in a brief or a send. A placeholder fails with `thread_not_found`, and the worker cannot report.
 4. For each repository the items touch, find its T3 project with `t3_project_list`, its default branch, the current commit of `origin/<default branch>`, and its verify command. If T3 has no project for a repository, stop and ask the user.
@@ -108,7 +108,7 @@ A worker sends every state change to the manager with `t3_thread_send`, `mode: "
 | `PR_READY` | The pull request is open, every required check is green, and the result review is resolved. |
 | `DECISION_NEEDED` | A product decision blocks the item. The details give the question, the options and one recommendation. |
 | `NOT_NEEDED` | The item no longer applies on current main. The details give the reason. |
-| `BLOCKED` | The worker cannot continue, for example because the partner budget gate returned `ask`. When it needs new work outside its item, the details start with `needs: <owner/repo>: <the change>`. |
+| `BLOCKED` | The worker cannot continue, for example because no partner account has budget for the review. When it needs new work outside its item, the details start with `needs: <owner/repo>: <the change>`. |
 | `WAITING` | The worker must end its turn before a result. `for <what>` names the lock, the command and its handle, the check, or the `<item> <STATE>` it waits on. |
 
 Short English details follow the first line. The worker numbers every plan (`plan 1`, then `plan 2` after changes), whatever the plan gate, and puts its current plan number in every status line after its first plan. Only the worker sets `plan`. Only the manager sets `rev`: it starts at `0` and goes up by one with every `DECISION` and `REVISED`. The worker puts the highest `rev` it has applied in every status line. The worker ends its final message in its own thread with the same status line. If the send fails, the worker still ends with the status line, and the heartbeat asks for a fresh send.
@@ -208,8 +208,8 @@ Merge only with the user's explicit authorization, given at setup or later in th
    2. If none apply, record "no main CI for this merge". If you cannot tell which apply, stop merging, and ask the user how to proceed.
    3. Find each run with `gh run list --commit <sha> --branch <default branch> --event push --workflow <file>`. Retry inside one command for about 10 minutes. If a run does not appear, stop merging, and tell the user.
    While merging is stopped, the row stays `MERGING` with the reason in its notes. Do not delete the branch, settle the thread, or merge the next pull request until the user decides.
-   4. Watch each run with `gh run watch <run id> --exit-status`, in the foreground, or in the background with `t3_background_wait` on Claude. This waits for a branch run, not for a pull request.
-   5. If main turns red, stop merging and follow the user's rules for a failing default branch.
+   4. Wait for each run by the polling rule in the user's instructions. Without one, run `gh run view <run id> --json status,conclusion` once every 60 seconds until `status` is `completed`, in one loop per run: on Claude, in the background with `t3_background_wait`, and on Codex, in the foreground with a long timeout. Stop the loop at once on a rate limit error, after three failed calls in a row, and after a time limit that fits the run. The run passed only when `conclusion` is `success`. Never use `gh run watch`: it polls every 3 seconds and can use up the account's hourly GitHub API limit. This waits for a branch run, not for a pull request.
+   5. If main turns red, stop merging and follow the user's rules for a failing default branch. If the loop stopped before `completed`, or the conclusion is neither a success nor a failure, such as `cancelled`, stop merging, record the reason in the row's notes, and tell the user.
 5. **Delete the branch** per the user's rules, unless another open pull request uses it as its base.
 6. **Settle the worker thread** with `t3_thread_organize` and `action: "settle"`, after the quiet check in "Close out". Then set the row to `MERGED`, and start the items that wait for it.
 

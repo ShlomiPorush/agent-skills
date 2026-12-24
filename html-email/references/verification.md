@@ -18,7 +18,7 @@ How the measurements behind the `html-email` skill were made, so the next projec
 
    ```powershell
    Add-Type -AssemblyName System.Drawing
-   $img = [System.Drawing.Bitmap]::new("T:\task\shot.png")
+   $img = [System.Drawing.Bitmap]::new("T:\tmp\task\shot.png")
    "size $($img.Width)x$($img.Height)"
    for ($y = 300; $y -lt $img.Height; $y += 25) {
      $c = $img.GetPixel(120, $y); "{0,5} #{1:X2}{2:X2}{3:X2}" -f $y, $c.R, $c.G, $c.B
@@ -51,9 +51,9 @@ Headless Edge gives quick light and dark screenshots of the layout. It checks la
 
 ```powershell
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
-& $edge --headless=new --disable-gpu --hide-scrollbars --user-data-dir="T:\task\edge-profile" `
+& $edge --headless=new --disable-gpu --hide-scrollbars --user-data-dir="T:\tmp\task\edge-profile" `
   --window-size=430,1600 --blink-settings=preferredColorScheme=1 `
-  --screenshot="T:\task\light.png" "file:///T:/task/email.html"
+  --screenshot="T:\tmp\task\light.png" "file:///T:/tmp/task/email.html"
 # dark: --force-dark-mode --blink-settings=preferredColorScheme=0
 ```
 
