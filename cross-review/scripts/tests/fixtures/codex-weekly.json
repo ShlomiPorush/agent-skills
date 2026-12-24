@@ -6,7 +6,7 @@
   "usageLimits": {
     "checkedAt": "2026-01-07T11:50:00Z",
     "windows": [
-      { "id": "primary", "kind": "session", "label": "Session", "usedPercent": 100, "windowDurationMins": 300, "resetsAt": "2026-01-07T14:00:00Z" },
+      { "id": "primary", "kind": "session", "label": "Session", "usedPercent": 94.9, "windowDurationMins": 300, "resetsAt": "2026-01-07T14:00:00Z" },
       { "id": "secondary", "kind": "weekly", "label": "Weekly", "usedPercent": 70, "windowDurationMins": 10080, "resetsAt": "2026-01-10T12:00:00Z" }
     ],
     "resetCredits": []

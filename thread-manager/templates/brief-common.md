@@ -14,7 +14,7 @@ This file is part of your task. Your launch message names one item. These rules 
 1. Read the repository's `AGENTS.md` or `CLAUDE.md` and the documents it names for your area.
 2. Confirm on current `origin/{DEFAULT_BRANCH}` that your item still applies. If it does not, stop and report `NOT_NEEDED` with the reason.
 3. Write a plan: the change, the files, the verification, the risks, and any product decision with options and one recommendation.
-4. Run the `cross-review` skill. Choose the tier by risk. Run its budget gate before every delegation. If the gate returns `ask`, or the partner account is unavailable, report `BLOCKED`. Never pick another account.
+4. Run the `cross-review` skill. Choose the tier by risk. Run its budget gate before every delegation. Follow its rules for choosing the partner and for a partner failure. Where they say to ask the user, report `BLOCKED` instead. Never pick an account that those rules do not allow.
 5. Plan gate: `{PLAN_GATE}`.
    - Number every plan (`plan 1`, then `plan 2` after changes), in both modes, and put the current number in every status line. Put the highest `rev` you have applied in every status line. It starts at `0`. Only the manager raises it, with `DECISION` and `REVISED`.
    - `wait`: send `PLAN_READY` to the manager, end your turn, and continue only on `APPROVED` for your current plan number.

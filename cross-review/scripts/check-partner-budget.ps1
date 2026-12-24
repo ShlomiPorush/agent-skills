@@ -28,10 +28,14 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $usedPercentThreshold = 70
+# The median review uses 5% of a 5-hour window.
+$exhaustedPercentThreshold = 95
 $resetHorizonHours = 72
 $maxDataAgeMinutes = 15
 $maxClockSkewMinutes = 5
 $exitCodes = @{ go = 0; ask = 1; unknown = 2 }
+$longWindowRules = @(@('id', 'seven_day'), @('kind', 'weekly'), @('kind', 'monthly'))
+$sessionWindowRules = @(@('id', 'five_hour'), @('kind', 'session'))
 
 function Get-Field($Object, [string]$Name) {
     if ($null -eq $Object -or $Object -is [string] -or $Object -is [ValueType]) {
@@ -85,10 +89,8 @@ function Format-UtcDate($Value) {
     return $Value.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
 }
 
-# Account-wide window: id seven_day, else the only weekly window, else the
-# only monthly window. The session window never decides in v1.
-function Select-Window($Windows) {
-    foreach ($rule in @(@('id', 'seven_day'), @('kind', 'weekly'), @('kind', 'monthly'))) {
+function Select-Window($Windows, $Rules) {
+    foreach ($rule in $Rules) {
         $field = $rule[0]
         $value = $rule[1]
         $found = @($Windows | Where-Object { [string](Get-Field $_ $field) -eq $value })
@@ -96,6 +98,20 @@ function Select-Window($Windows) {
         if ($found.Count -gt 1) { return @{ reason = 'window-ambiguous' } }
     }
     return @{ reason = 'window-missing' }
+}
+
+function Get-ExhaustedWindow($Selection, [string]$Reason, [DateTime]$NowUtc) {
+    if (-not $Selection.Contains('window')) { return }
+    $usedPercent = ConvertTo-Percent (Get-Field $Selection.window 'usedPercent')
+    $resetsAt = ConvertTo-UtcDate (Get-Field $Selection.window 'resetsAt')
+    if ($null -eq $usedPercent -or $null -eq $resetsAt) { return }
+    if ($usedPercent -lt $exhaustedPercentThreshold -or $resetsAt -le $NowUtc) { return }
+    return [pscustomobject]@{
+        reason      = $Reason
+        windowId    = [string](Get-Field $Selection.window 'id')
+        usedPercent = $usedPercent
+        resetsAt    = $resetsAt
+    }
 }
 
 function New-State {
@@ -158,6 +174,21 @@ function Get-Decision {
     $state.checkedAt = Format-UtcDate $checkedAt
     $ageMinutes = ($nowUtc - $checkedAt).TotalMinutes
     $state.dataAgeMinutes = [Math]::Round($ageMinutes, 1)
+    $windows = @(@(Get-Field $usageLimits 'windows') | Where-Object { $null -ne $_ })
+    $selection = Select-Window $windows $longWindowRules
+    $exhausted = @(
+        Get-ExhaustedWindow (Select-Window $windows $sessionWindowRules) 'session-window-exhausted' $nowUtc
+        Get-ExhaustedWindow $selection 'long-window-exhausted' $nowUtc
+    ) | Sort-Object -Property resetsAt -Descending | Select-Object -First 1
+    if ($exhausted) {
+        $state.result = 'ask'
+        $state.reason = $exhausted.reason
+        $state.windowId = $exhausted.windowId
+        $state.usedPercent = $exhausted.usedPercent
+        $state.resetsAt = Format-UtcDate $exhausted.resetsAt
+        return $state
+    }
+
     if ($ageMinutes -gt $maxDataAgeMinutes) {
         $state.reason = 'stale'
         return $state
@@ -167,8 +198,6 @@ function Get-Decision {
         return $state
     }
 
-    $windows = @(@(Get-Field $usageLimits 'windows') | Where-Object { $null -ne $_ })
-    $selection = Select-Window $windows
     if (-not $selection.Contains('window')) {
         $state.reason = $selection.reason
         return $state

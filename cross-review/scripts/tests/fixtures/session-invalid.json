@@ -1,0 +1,13 @@
+{
+  "instanceId": "session-invalid",
+  "driver": "codex",
+  "auth": { "status": "authenticated", "type": "oauth", "email": "fixture-user@example.invalid", "label": "FIXTURE-SECRET" },
+  "usageLimits": {
+    "checkedAt": "2026-01-05T12:00:00Z",
+    "windows": [
+      { "id": "primary", "kind": "session", "label": "Session", "usedPercent": "lots", "windowDurationMins": 300, "resetsAt": "2026-01-05T17:00:00Z" },
+      { "id": "secondary", "kind": "weekly", "label": "Weekly", "usedPercent": 17, "windowDurationMins": 10080, "resetsAt": "2026-01-10T12:00:00Z" }
+    ],
+    "resetCredits": []
+  }
+}
