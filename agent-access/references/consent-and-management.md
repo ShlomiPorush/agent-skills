@@ -14,7 +14,7 @@ The pages people use: approving an agent, seeing and ending connections, and the
 - Opening the authorize URL or the code page validates the request first (`server-oauth.md`, S8 and S9), then stores a pending request and sends the browser to the consent page with the request's id.
 - The id is random (at least 128 bits). The request is bound to the person and to the sign-in session it was opened under: the person's id, the time of that sign-in, and a random value kept in the session. Another browser, another person, or the same person after signing in again cannot see or answer it.
 - It lives 10 minutes, is answered once, and there is a cap on how many wait at a time (drop the oldest). The person's pending requests are dropped when their connections end. All of them are dropped when every connection ends.
-- In memory only when the product runs as one process. With several, keep pending requests in the database.
+- In memory only when the product runs as one process. With several, or with releases that roll out side by side (`architecture.md`), keep pending requests in the database.
 
 ## The consent page
 
