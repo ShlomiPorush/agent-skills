@@ -39,7 +39,7 @@ Record the answers word for word, with a UTC time, at the top of the tracker. Th
 
 ## 2. Prepare the run
 
-1. Give the run a fixed run id, such as `<task>-<yyyymmdd>-<n>`, and a run directory in the temporary location the user's instructions name, such as `T:\<task>\<run id>\`.
+1. Give the run a fixed run id, such as `<task>-<yyyymmdd>-<n>`, and a run directory in the temporary location the user's instructions name, such as `T:\tmp\<task>\<run id>\`.
 2. If the run directory already holds a tracker, this is a resume. Do not overwrite the brief or the tracker. Follow "Resume after an interruption" first.
 3. Look up your own ids: `environmentId` from `t3_environment_read`, and `currentThreadId`, the thread title and the thread's `group` from `t3_thread_list`. Never put a placeholder id in a brief or a send. A placeholder fails with `thread_not_found`, and the worker cannot report.
 4. For each repository the items touch, find its T3 project with `t3_project_list`, its default branch, the current commit of `origin/<default branch>`, and its verify command. If T3 has no project for a repository, stop and ask the user.
@@ -108,7 +108,7 @@ A worker sends every state change to the manager with `t3_thread_send`, `mode: "
 | `PR_READY` | The pull request is open, every required check is green, and the result review is resolved. |
 | `DECISION_NEEDED` | A product decision blocks the item. The details give the question, the options and one recommendation. |
 | `NOT_NEEDED` | The item no longer applies on current main. The details give the reason. |
-| `BLOCKED` | The worker cannot continue, for example because the partner budget gate returned `ask`. When it needs new work outside its item, the details start with `needs: <owner/repo>: <the change>`. |
+| `BLOCKED` | The worker cannot continue, for example because no partner account has budget for the review. When it needs new work outside its item, the details start with `needs: <owner/repo>: <the change>`. |
 | `WAITING` | The worker must end its turn before a result. `for <what>` names the lock, the command and its handle, the check, or the `<item> <STATE>` it waits on. |
 
 Short English details follow the first line. The worker numbers every plan (`plan 1`, then `plan 2` after changes), whatever the plan gate, and puts its current plan number in every status line after its first plan. Only the worker sets `plan`. Only the manager sets `rev`: it starts at `0` and goes up by one with every `DECISION` and `REVISED`. The worker puts the highest `rev` it has applied in every status line. The worker ends its final message in its own thread with the same status line. If the send fails, the worker still ends with the status line, and the heartbeat asks for a fresh send.
@@ -201,27 +201,28 @@ The lock waits for its turn and releases when the command exits. Never delete th
 Merge only with the user's explicit authorization, given at setup or later in the thread. Merge one pull request at a time, in an order recorded in the tracker that puts each dependency before its dependents. Releases and deploys happen only on an explicit request. Every step below uses the row's repository: pass `--repo <owner/repo>` to each `gh pr` and `gh run` command, and use that repository's default branch.
 
 1. **Once per repository, check for a merge queue.** Run `gh api --paginate repos/<owner>/<repo>/rules/branches/<default branch>`. If any page lists a `merge_queue` rule, or if the check fails or is incomplete, do not merge in that repository. Give its ready pull requests and their reviewed heads to the user.
-2. **Check the pull request.** It is open, mergeable and every check is green. Its head SHA equals the head of the worker's latest checked `PR_READY` that carries the row's current `rev`, the reviewed head. Set the row to `MERGING` with the pull request number and that SHA. The row stays `MERGING` until steps 3 to 6 are all done.
+2. **Check the pull request.** It is open, mergeable and every check is green. Its head SHA equals the head of the worker's latest checked `PR_READY` that carries the row's current `rev`, the reviewed head. Its branch contains the current default branch: in a clone of the repository, run `git fetch origin <default branch> <head SHA>`, and `git merge-base --is-ancestor origin/<default branch> <head SHA>` exits with 0. If it does not, follow "When a pull request falls behind main" below first. Set the row to `MERGING` with the pull request number and that SHA. The row stays `MERGING` until steps 3 to 6 are all done.
 3. **Merge.** Run `gh pr merge <n> --match-head-commit <sha>` with the repository's merge method. Never use `--auto`. Confirm with `gh pr view <n> --json state,mergeCommit` that the state is `MERGED`, and record the merge commit. If the state is not `MERGED`, keep the row at `MERGING`, stop merging, and tell the user. Do not merge the next pull request or delete the branch.
 4. **Wait for main CI.**
    1. Find the expected workflows: those in the default branch's `.github/workflows` whose `push` trigger matches the default branch and whose `paths` or `paths-ignore` filters match the files the merge changed.
-   2. If none apply, record "no main CI for this merge". If you cannot tell which apply, stop merging, and ask the user how to proceed.
-   3. Find each run with `gh run list --commit <sha> --branch <default branch> --event push --workflow <file>`. Retry inside one command for about 10 minutes. If a run does not appear, stop merging, and tell the user.
+   2. Compare the merged code with the checked code. After `git fetch origin <default branch>`, compare `git rev-parse <merge commit>^{tree}` with `git rev-parse <head SHA>^{tree}`. When both are the same, drop each workflow that only repeats checks that passed on that head. Keep each workflow that does something new, such as publish, release, deploy, or update a server, and each one you are unsure about. When the trees differ, keep them all.
+   3. If no workflow is left, record "no main CI to wait for" with the reason. If you cannot tell which workflows apply, stop merging, and ask the user how to proceed.
+   4. Find each run with `gh run list --commit <merge commit> --branch <default branch> --event push --workflow <file>`. Retry once every 60 seconds inside one command for about 10 minutes. If a run does not appear, stop merging, and tell the user.
    While merging is stopped, the row stays `MERGING` with the reason in its notes. Do not delete the branch, settle the thread, or merge the next pull request until the user decides.
-   4. Watch each run with `gh run watch <run id> --exit-status`, in the foreground, or in the background with `t3_background_wait` on Claude. This waits for a branch run, not for a pull request.
-   5. If main turns red, stop merging and follow the user's rules for a failing default branch.
+   5. Wait for each run by the polling rule in the user's instructions. Without one, run `gh run view <run id> --json status,conclusion` once every 60 seconds until `status` is `completed`, in one loop per run: on Claude, in the background with `t3_background_wait`, and on Codex, in the foreground with a long timeout. Stop the loop at once on a rate limit error, after three failed calls in a row, and after a time limit that fits the run. The run passed only when `conclusion` is `success`. Never use `gh run watch`: it polls every 3 seconds and can use up the account's hourly GitHub API limit. This waits for a branch run, not for a pull request.
+   6. If main turns red, stop merging and follow the user's rules for a failing default branch. If the loop stopped before `completed`, or the conclusion is neither a success nor a failure, such as `cancelled`, stop merging, record the reason in the row's notes, and tell the user.
 5. **Delete the branch** per the user's rules, unless another open pull request uses it as its base.
 6. **Settle the worker thread** with `t3_thread_organize` and `action: "settle"`, after the quiet check in "Close out". Then set the row to `MERGED`, and start the items that wait for it.
 
 When a pull request falls behind main:
 
-- **Only the changelog conflicts.** The manager may rebase the branch itself.
+- **No conflict, or only the changelog conflicts.** The manager may rebase the branch itself.
   1. Send `HOLD` to the worker.
   2. Rebase in the manager's own clone of the row's repository under the run directory, never in a main checkout. Keep both changelog entries.
-  3. Before the push, run `git range-diff <old base>..<old head> origin/<default branch>..HEAD` and confirm that the only patch difference is in the changelog.
+  3. Before the push, run `git range-diff <old base>..<old head> origin/<default branch>..HEAD` and confirm that no patch differs, except in the changelog.
   4. Push with `--force-with-lease=<branch>:<old head>`.
-  5. Record in the tracker the new head, the reviewed head it replaces, and "changelog-only rebase, range-diff checked".
-  6. Wait for the pull request's CI with `watch_pull_request`, then merge at the new head.
+  5. Record in the tracker the new head, the reviewed head it replaces, and "clean rebase" or "changelog-only rebase", with "range-diff checked".
+  6. Wait for the pull request's CI with `watch_pull_request`, then start again from step 2 of "Merge" with the new head.
 - **Anything else.** A code conflict, a range-diff that shows more than the changelog, or a failing check after the rebase goes back to the worker. Abort the rebase and send `REBASE` with the main SHA. The worker rebases, verifies again, applies its cross-review rules, and reports `PR_READY` with the new head.
 
 ## 9. Resume after an interruption
@@ -270,6 +271,6 @@ Never start a second worker for an item before its first worker is reconciled.
 | `BLOCKED` | The worker or the manager cannot continue without help. | No |
 | `PR_READY` | Pull request checked and ready. | Yes, when the user merges and no item waits for it to reach `MERGED` |
 | `MERGING` | Merge checks passed. The merge, main CI, branch deletion, or settle is not finished, or merging stopped for a user decision. | No |
-| `MERGED` | Merged, merge commit recorded, main CI finished green or none applied, branch handled, thread settled. | Yes |
+| `MERGED` | Merged, merge commit recorded, main CI finished green or there was none to wait for, branch handled, thread settled. | Yes |
 | `NOT_NEEDED` | The item no longer applies; the manager accepted the reason. | Yes |
 | `CLOSED` | Stopped on purpose; the reason is recorded. | Yes |

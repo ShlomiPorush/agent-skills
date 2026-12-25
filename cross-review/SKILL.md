@@ -44,7 +44,7 @@ Pick the partner instance, model, and reasoning level in this order:
 2. The partner rule for the main agent's provider in the user's own instructions, such as a global `CLAUDE.md` or `AGENTS.md`: one default instance, or candidates with a rule to choose among them and optionally a fallback instance.
 3. Neither exists: list the eligible instances from `orchestrator_capabilities` and ask the user once which one to use. Suggest recording the answer in their instructions.
 
-When the instructions give candidates and a rule to choose among them, drop each candidate that is unavailable (see below), run the budget gate on each remaining one, and apply the user's rule to the results. The rule decides which results qualify, and a candidate whose gate returns `ask` never qualifies. When none qualifies, take the fallback instance the instructions name, check that it is available, and run the gate on it. When no fallback is named, it is unavailable, or its gate returns `ask`, ask the user: say which instances dropped out and why, with `usedPercent` and `resetsAt` for each `ask`. Redo this selection before every `delegate_task` call, so the partner account can change between rounds.
+When the instructions give candidates and a rule to choose among them, drop each candidate that is unavailable (see below), run the budget gate on each remaining one, and apply the user's rule to the results. The rule decides which results qualify, and a candidate whose gate returns `ask` never qualifies. When none qualifies, take the fallback instance the instructions name, check that it is available, and run the gate on it. When no fallback is named, it is unavailable, or its gate returns `ask`, ask the user: say which instances dropped out and why, with `reason`, `usedPercent`, and `resetsAt` for each `ask`. Redo this selection before every `delegate_task` call, so the partner account can change between rounds.
 
 When the user's instructions name an instance but no model, use the strongest model the chosen instance lists, at `high`.
 
@@ -68,16 +68,18 @@ Replace `<skill-directory>` with the directory that contains this `SKILL.md`. Th
 
 | `result` | Exit code | Meaning | Action |
 |---|---|---|---|
-| `go` | 0 | Under 70% used, or the window resets within 72 hours. | Delegate. |
-| `ask` | 1 | At least 70% used and the reset is more than 72 hours away. | Under a candidate rule, this instance drops out (see "Choose the partner"). Otherwise ask the user before delegating. Show `usedPercent` and `resetsAt`. Wait for the answer. |
+| `go` | 0 | Neither the session window nor the long window is used up, and the long window is under 70% used or resets within 72 hours. | Delegate. |
+| `ask` | 1 | The session window or the long window is used up, or the long window is at least 70% used and resets in more than 72 hours. | Under a candidate rule, this instance drops out (see "Choose the partner"). Otherwise ask the user before delegating. Show which limit it is, `usedPercent`, and `resetsAt`. Wait for the answer. |
 | `unknown` | 2 | The budget could not be verified. | Delegate, and tell the user in one line: budget not verified, with the `reason`. Under a candidate rule, this applies only to the instance finally chosen. |
 
 Decide on the JSON `result`. If stdout has no JSON object, treat it as `unknown` with reason `no-output`, whatever the exit code. The exception is `invalid-instance-id`, which is a caller mistake: fix the id from `orchestrator_capabilities` and run the gate again.
 
 How it decides:
 
-- It uses the account-wide window: `id` `seven_day` if present, otherwise the only `weekly` window, otherwise the only `monthly` window. More than one candidate gives `unknown`. The session window never decides.
-- `go` reasons: `below-threshold`, `reset-soon`. The `ask` reason: `high-usage-far-reset`.
+- The long window is `id` `seven_day` if present, otherwise the only `weekly` window, otherwise the only `monthly` window. More than one candidate gives `unknown`.
+- The session window, usually 5 hours, is `id` `five_hour` if present, otherwise the only `session` window. It only blocks: when it is missing, ambiguous, or unreadable, the long window decides alone.
+- A window is used up at 95% or more until its reset, however close the reset is and however old the cache is. The output then describes that window, or the one that resets later when both are used up. Otherwise it describes the long window.
+- `go` reasons: `below-threshold`, `reset-soon`. `ask` reasons: `session-window-exhausted`, `long-window-exhausted`, `high-usage-far-reset`.
 - `unknown` reasons: `file-missing`, `file-unreadable`, `usage-limits-missing`, `checked-at-invalid`, `stale` (cache older than 15 minutes), `checked-at-in-future` (more than 5 minutes ahead of the local clock), `window-missing`, `window-ambiguous`, `used-percent-invalid`, `resets-at-invalid`, `reset-passed`, `invalid-instance-id`, `invalid-now`, `internal-error`.
 - The cache is private to T3 and undocumented. A repeated `unknown` usually means T3 changed its format. Report it so the script can be fixed. After changing the script, run `scripts/tests/test-check-partner-budget.ps1` on both PowerShell 5.1 and 7.
 
@@ -170,6 +172,7 @@ not escalate it to the user.
 
 ## Partner failure
 
+- When a review fails on a usage limit, do not retry it on the same account. First cancel the failed task with `task_cancel`, because T3 runs it again by itself when the limit resets, which produces a duplicate review. Then treat that instance as unavailable until the limit resets, whatever its gate returns, and choose the partner again (see "Choose the partner"). Take the reset time from the failure message, because the `resetsAt` of an earlier `go` belongs to the long window. Send the round to the new instance with a new `clientRequestId`, such as `<task-slug>-plan-r1-limit`.
 - Whenever this thread wakes while a review is still running (a user message, another notification), call `task_status` for it. The task is stuck when it has run for more than 30 minutes without a result, or when it waits on a pending question that the reviewer prompt should have answered.
 - Cancel a stuck task with `task_cancel` and retry the round once with a new `clientRequestId`, such as `<task-slug>-plan-r1-retry`.
 - If the retry also fails, tell the user and let them decide whether to continue solo.

@@ -76,7 +76,7 @@ function Test-Case {
 }
 
 # Decisions
-Test-Case 'claude dual weekly uses seven_day, ignores session and Fable' 'claude-dual-weekly' '2026-01-05T12:05:00Z' @{
+Test-Case 'claude dual weekly uses seven_day, ignores Fable and a session window below 95%' 'claude-dual-weekly' '2026-01-05T12:05:00Z' @{
     result = 'go'; reason = 'below-threshold'; windowId = 'seven_day'; usedPercent = 10
     resetsAt = '2026-01-10T12:00:00Z'; checkedAt = '2026-01-05T12:00:00Z'; dataAgeMinutes = 5
 }
@@ -96,6 +96,38 @@ Test-Case 'single weekly window without seven_day id' 'codex-weekly-only' '2026-
 Test-Case 'codex monthly window, offset reset normalized to UTC' 'codex-monthly' '2026-01-05T12:01:00Z' @{
     result = 'ask'; reason = 'high-usage-far-reset'; windowId = 'primary'; usedPercent = 85
     resetsAt = '2026-02-04T12:00:00Z'
+}
+
+Test-Case 'session window at exactly 95% blocks a low weekly window' 'session-exhausted' '2026-01-05T12:01:00Z' @{
+    result = 'ask'; reason = 'session-window-exhausted'; windowId = 'primary'; usedPercent = 95
+    resetsAt = '2026-01-05T12:10:00Z'
+}
+Test-Case 'exhausted session window stops blocking at its reset' 'session-exhausted' '2026-01-05T12:10:00Z' @{
+    result = 'go'; reason = 'below-threshold'; windowId = 'secondary'; usedPercent = 17
+}
+Test-Case 'exhausted weekly window blocks even when its reset is close' 'weekly-exhausted' '2026-01-05T12:01:00Z' @{
+    result = 'ask'; reason = 'long-window-exhausted'; windowId = 'secondary'; usedPercent = 100
+    resetsAt = '2026-01-05T22:00:00Z'
+}
+Test-Case 'two exhausted windows, the long one resets last' 'both-exhausted' '2026-01-05T12:01:00Z' @{
+    result = 'ask'; reason = 'long-window-exhausted'; windowId = 'secondary'
+    resetsAt = '2026-01-05T22:00:00Z'
+}
+Test-Case 'two exhausted windows, the session one resets last' 'session-resets-last' '2026-01-05T12:01:00Z' @{
+    result = 'ask'; reason = 'session-window-exhausted'; windowId = 'primary'
+    resetsAt = '2026-01-05T16:00:00Z'
+}
+Test-Case 'exhausted window blocks in stale data until its reset' 'both-exhausted' '2026-01-05T21:59:59Z' @{
+    result = 'ask'; reason = 'long-window-exhausted'; dataAgeMinutes = 600
+}
+Test-Case 'stale data after the reset is stale again' 'both-exhausted' '2026-01-05T22:00:00Z' @{
+    result = 'unknown'; reason = 'stale'
+}
+Test-Case 'unreadable session window leaves the decision to the weekly window' 'session-invalid' '2026-01-05T12:01:00Z' @{
+    result = 'go'; reason = 'below-threshold'; windowId = 'secondary'
+}
+Test-Case 'exhausted session window blocks without a weekly window' 'session-only-exhausted' '2026-01-05T12:01:00Z' @{
+    result = 'ask'; reason = 'session-window-exhausted'; windowId = 'primary'
 }
 
 # Freshness: usageLimits.checkedAt decides, not the top-level checkedAt.

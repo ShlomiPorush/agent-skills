@@ -3,7 +3,7 @@
   "usageLimits": {
     "checkedAt": "2026-01-05T12:00:00Z",
     "windows": [
-      { "id": "five_hour", "kind": "session", "label": "Session", "usedPercent": 95, "resetsAt": "2026-01-05T15:00:00Z" }
+      { "id": "five_hour", "kind": "session", "label": "Session", "usedPercent": 40, "resetsAt": "2026-01-05T15:00:00Z" }
     ]
   }
 }

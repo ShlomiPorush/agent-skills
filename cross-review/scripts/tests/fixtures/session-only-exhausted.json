@@ -1,0 +1,12 @@
+{
+  "instanceId": "session-only-exhausted",
+  "driver": "codex",
+  "auth": { "status": "authenticated", "type": "oauth", "email": "fixture-user@example.invalid", "label": "FIXTURE-SECRET" },
+  "usageLimits": {
+    "checkedAt": "2026-01-05T12:00:00Z",
+    "windows": [
+      { "id": "primary", "kind": "session", "label": "Session", "usedPercent": 100, "windowDurationMins": 300, "resetsAt": "2026-01-05T15:00:00Z" }
+    ],
+    "resetCredits": []
+  }
+}
